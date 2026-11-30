@@ -1,0 +1,185 @@
+name: Build VITAL-KIN-AI IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      base44_url:
+        description: Published Base44 app URL (https://...)
+        required: true
+        type: string
+        default: https://vitalkin.base44.app
+      base44_app_id:
+        description: Base44 app ID (not an API key or access token)
+        required: true
+        type: string
+        default: '6a93397b4b5acaa69bef71a9'
+      signed_ipa:
+        description: Create signed ad hoc IPA (requires Apple signing secrets)
+        type: boolean
+        default: false
+      bundle_id:
+        description: iOS bundle identifier (must match Apple profile if signing)
+        required: true
+        type: string
+        default: com.vitalkin.ai
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      VITE_BASE44_APP_BASE_URL: ${{ inputs.base44_url }}
+      VITE_BASE44_APP_ID: ${{ inputs.base44_app_id }}
+      IOS_BUNDLE_ID: ${{ inputs.bundle_id }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Check iOS tools
+        run: |
+          xcodebuild -version
+          pod --version
+      - name: Install dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --save-exact @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor-community/bluetooth-le@7
+      - name: Configure Base44 and Capacitor
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const url = new URL(process.env.VITE_BASE44_APP_BASE_URL);
+          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+            throw new Error('Use the published HTTPS app origin, with no path or token.');
+          }
+          if (!process.env.VITE_BASE44_APP_ID.trim()) throw new Error('Base44 app ID is required.');
+          const appId = process.env.IOS_BUNDLE_ID;
+          if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(appId)) throw new Error('Invalid iOS bundle ID');
+          const path = 'src/api/base44Client.js';
+          const code = fs.readFileSync(path, 'utf8');
+          const updated = code.replace(/serverUrl\s*:\s*(['"])\1/, 'serverUrl: appBaseUrl');
+          if (updated === code && !/serverUrl\s*:\s*appBaseUrl\b/.test(code)) throw new Error('Base44 client changed; review serverUrl before building.');
+          fs.writeFileSync(path, updated);
+          fs.writeFileSync('capacitor.config.json', JSON.stringify({appId, appName: 'VITAL KIN AI', webDir: 'dist'}, null, 2));
+          JS
+      - name: Build React and generate iOS project
+        run: |
+          npm run build
+          test -f dist/index.html
+          if [[ ! -d ios/App/App.xcodeproj ]]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          path = Path('ios/App/App/Info.plist')
+          data = plistlib.loads(path.read_bytes())
+          data['NSBluetoothAlwaysUsageDescription'] = 'VITAL KIN AI uses Bluetooth to connect to compatible heart-rate devices with your permission.'
+          path.write_bytes(plistlib.dumps(data, sort_keys=False))
+          PY
+          test -d ios/App/App.xcworkspace
+      - name: Build unsigned iOS app (not installable)
+        if: ${{ !inputs.signed_ipa }}
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ios-build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          test -d "$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos/App.app"
+          ditto "$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/App.app"
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cd "$RUNNER_TEMP/ipa"
+          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/output/VITAL-KIN-AI-unsigned.ipa"
+
+          # Separate workflow step (six-space indentation before the dash).
+      - name: Install Apple distribution signing materials
+        if: ${{ inputs.signed_ipa }}
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          : "${IOS_CERTIFICATE_BASE64:?Missing IOS_CERTIFICATE_BASE64 secret}"
+          : "${IOS_PROFILE_BASE64:?Missing IOS_PROFILE_BASE64 secret}"
+          : "${IOS_TEAM_ID:?Missing IOS_TEAM_ID secret}"
+          CERT="$RUNNER_TEMP/signing.p12"
+          PROFILE="$RUNNER_TEMP/signing.mobileprovision"
+          KEYCHAIN="$RUNNER_TEMP/ios-signing.keychain-db"
+          PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$PASSWORD"
+          printf '%s' "$IOS_CERTIFICATE_BASE64" | base64 -D > "$CERT"
+          printf '%s' "$IOS_PROFILE_BASE64" | base64 -D > "$PROFILE"
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import "$CERT" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+          security cms -D -i "$PROFILE" > "$RUNNER_TEMP/profile.plist"
+          python3 - <<'PY'
+          import os, plistlib, pathlib, shutil
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          p = plistlib.loads((tmp/'profile.plist').read_bytes())
+          team, bundle = os.environ['IOS_TEAM_ID'], os.environ['IOS_BUNDLE_ID']
+          assert team in p['TeamIdentifier'], 'Team ID does not match profile'
+          assert p['Entitlements']['application-identifier'] == f'{team}.{bundle}', 'Profile must match explicit bundle ID'
+          assert p.get('ProvisionedDevices') and not p['Entitlements'].get('get-task-allow'), 'Use an ad hoc distribution profile for registered devices'
+          uuid = p['UUID']
+          for directory in [pathlib.Path.home()/'Library/MobileDevice/Provisioning Profiles', pathlib.Path.home()/'Library/Developer/Xcode/UserData/Provisioning Profiles']:
+              directory.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(tmp/'signing.mobileprovision', directory/f'{uuid}.mobileprovision')
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write(f'PROFILE_UUID={uuid}\nIOS_TEAM_ID={team}\n')
+          export = {'method':'release-testing','teamID':team,'signingStyle':'manual','signingCertificate':'Apple Distribution','provisioningProfiles':{bundle:uuid},'destination':'export','stripSwiftSymbols':True,'thinning':'<none>'}
+          (tmp/'ExportOptions.plist').write_bytes(plistlib.dumps(export))
+          PY
+      - name: Configure signing for app target
+        if: ${{ inputs.signed_ipa }}
+        run: |
+          ruby -rxcodeproj <<'RUBY'
+          p = Xcodeproj::Project.open('ios/App/App.xcodeproj')
+          t = p.targets.find { |target| target.name == 'App' }
+          abort 'App target missing' unless t
+          t.build_configurations.each do |config|
+            s = config.build_settings
+            s['PRODUCT_BUNDLE_IDENTIFIER'] = ENV.fetch('IOS_BUNDLE_ID')
+            s['CODE_SIGN_STYLE'] = 'Manual'
+            s['DEVELOPMENT_TEAM'] = ENV.fetch('IOS_TEAM_ID')
+            s['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
+            s['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('PROFILE_UUID')
+          end
+          p.save
+          RUBY
+      - name: Archive and export signed IPA
+        if: ${{ inputs.signed_ipa }}
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VitalKin.xcarchive" archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VitalKin.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
+          mkdir -p output
+          ipas=("$RUNNER_TEMP/export/"*.ipa)
+          test "${#ipas[@]}" -eq 1 && test -f "${ipas[0]}"
+          cp "${ipas[0]}" output/VITAL-KIN-AI.ipa
+      - name: Upload IPA
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ inputs.signed_ipa && 'VITAL-KIN-AI-IPA' || 'VITAL-KIN-AI-UNSIGNED-IPA' }}
+          path: output/*.ipa
+          if-no-files-found: error
+      - name: Remove signing material
+        if: ${{ always() && inputs.signed_ipa }}
+        run: |
+          security delete-keychain "$RUNNER_TEMP/ios-signing.keychain-db" || true
+          if [[ -n "${PROFILE_UUID:-}" ]]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          fi
+          rm -f "$RUNNER_TEMP/signing.p12" "$RUNNER_TEMP/signing.mobileprovision" "$RUNNER_TEMP/profile.plist"

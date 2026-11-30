@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { BleClient } from '@capacitor-community/bluetooth-le';
+
+const SERVICE = '0000180d-0000-1000-8000-00805f9b34fb';
+const MEASUREMENT = '00002a37-0000-1000-8000-00805f9b34fb';
+
+export default function NativeWatchConnect() {
+  const [device, setDevice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [heartRate, setHeartRate] = useState(null);
+  const [message, setMessage] = useState('');
+  const active = useRef(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const id = active.current;
+      active.current = null;
+      if (id) BleClient.disconnect(id).catch(() => {});
+    };
+  }, []);
+
+  async function connect() {
+    if (!Capacitor.isNativePlatform()) {
+      setMessage('Open the installed Android or iOS app to connect.');
+      return;
+    }
+    if (busy || active.current) return;
+    setBusy(true);
+    setHeartRate(null);
+    setMessage('');
+    let id;
+    try {
+      await BleClient.initialize();
+      if (!(await BleClient.isEnabled())) {
+        setMessage('Turn on Bluetooth in your phone settings and try again.');
+        return;
+      }
+      const chosen = await BleClient.requestDevice({ services: [SERVICE] });
+      if (!mounted.current) return;
+      id = chosen.deviceId;
+      active.current = id;
+      await BleClient.connect(id, () => {
+        if (active.current === id) {
+          active.current = null;
+          if (mounted.current) {
+            setDevice(null);
+            setHeartRate(null);
+            setMessage('Device disconnected.');
+          }
+        }
+      });
+      if (!mounted.current || active.current !== id) throw new Error('Device disconnected.');
+      await BleClient.startNotifications(id, SERVICE, MEASUREMENT, value => {
+        if (!mounted.current || active.current !== id || value.byteLength < 2) return;
+        const wide = (value.getUint8(0) & 1) !== 0;
+        if (wide && value.byteLength < 3) return;
+        setHeartRate(wide ? value.getUint16(1, true) : value.getUint8(1));
+      });
+      if (!mounted.current || active.current !== id) throw new Error('Device disconnected.');
+      setDevice(chosen);
+      setMessage('Connected. Waiting for heart-rate measurements.');
+    } catch (error) {
+      if (id) {
+        if (active.current === id) active.current = null;
+        await BleClient.disconnect(id).catch(() => {});
+      }
+      if (mounted.current) {
+        setDevice(null);
+        setHeartRate(null);
+        setMessage(error?.message || 'Bluetooth connection failed.');
+      }
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    const id = active.current;
+    if (!id || busy) return;
+    setBusy(true);
+    try {
+      await BleClient.disconnect(id);
+      active.current = null;
+      setDevice(null);
+      setHeartRate(null);
+      setMessage('Device disconnected.');
+    } catch (error) {
+      setMessage(error?.message || 'Could not disconnect.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl bg-neutral-900 border border-neutral-800 p-6 text-center space-y-3">
+      <h3 className="font-bold">{device ? device.name || 'BLE heart-rate device' : 'Connect smartwatch'}</h3>
+      <p className="text-sm text-white/60">Supports Bluetooth LE devices broadcasting the standard heart-rate service.</p>
+      <button type="button" disabled={busy} onClick={device ? disconnect : connect}
+        className="bg-white text-black rounded-full px-5 py-2 font-bold disabled:opacity-50">
+        {busy ? 'Please follow the Bluetooth prompt…' : device ? 'Disconnect' : 'Connect Bluetooth device'}
+      </button>
+      {message && <p role="status" className="text-sm text-white/70">{message}</p>}
+      {device && <p className="text-xl font-semibold">{heartRate === null ? 'Awaiting reading' : `${heartRate} bpm`}</p>}
+      <p className="text-xs text-white/50">Live readings are not saved or sent to the cloud by this component.</p>
+    </section>
+  );
+}

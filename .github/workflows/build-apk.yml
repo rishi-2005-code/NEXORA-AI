@@ -1,0 +1,93 @@
+name: Build VITAL-KIN-AI APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      base44_url:
+        description: Published Base44 app URL (https://...)
+        required: true
+        type: string
+      base44_app_id:
+        description: Base44 app ID (not an API key or access token)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_BASE44_APP_BASE_URL: ${{ inputs.base44_url }}
+      VITE_BASE44_APP_ID: ${{ inputs.base44_app_id }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify Android SDK and install missing packages
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Android SDK: $SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          if [[ -f "$SDK/platforms/android-35/android.jar" && -d "$SDK/build-tools/35.0.0" ]]; then
+            echo "Required Android SDK packages are already installed."
+          else
+            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$SDKMANAGER" ]]; then
+              SDKMANAGER="$(command -v sdkmanager || true)"
+            fi
+            if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+              echo "::error::Android SDK manager not found."
+              exit 1
+            fi
+            "$SDKMANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+      - name: Install project dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --save-exact @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+      - name: Configure Android frontend
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const url = new URL(process.env.VITE_BASE44_APP_BASE_URL);
+          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+            throw new Error('Use the published HTTPS app origin, with no path or token.');
+          }
+          if (!process.env.VITE_BASE44_APP_ID.trim()) throw new Error('Base44 app ID is required.');
+          const path = 'src/api/base44Client.js';
+          const code = fs.readFileSync(path, 'utf8');
+          const updated = code.replace(/serverUrl\s*:\s*(['"])\1/, 'serverUrl: appBaseUrl');
+          if (updated === code) throw new Error('Base44 client changed; review serverUrl before building.');
+          fs.writeFileSync(path, updated);
+          fs.writeFileSync('capacitor.config.json', JSON.stringify({
+            appId: 'com.vitalkin.ai',
+            appName: 'VITAL KIN AI',
+            webDir: 'dist'
+          }, null, 2));
+          JS
+      - name: Build React and generate Android project
+        run: |
+          npm run build
+          test -f dist/index.html
+          npx cap add android
+          npx cap sync android
+      - name: Compile debug APK
+        working-directory: android
+        run: bash ./gradlew assembleDebug --no-daemon
+      - name: Collect APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk VITAL-KIN-AI.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: VITAL-KIN-AI-APK
+          path: VITAL-KIN-AI.apk
+          if-no-files-found: error
