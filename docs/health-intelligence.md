@@ -22,3 +22,13 @@ Use stable, case-sensitive aliases per individual and species across journals. D
 ## Tests
 
 Run `npm test` using Node 22. Logic, selection isolation, graph edges, median calculations, encryption round trips and tampering checks are covered. The authenticated backend, browser file downloads and mobile packaging require integration testing.
+
+## Research and persistent storage upgrade
+
+The circulation research sandbox implements a dimensionless two-element Windkessel analogue using an exact step update for constant flow during each step. This is an educational synthetic model, not calibrated against a patient or validated for medical use. The clinician-opinion record stores an external opinion transcribed with permission, labeled unverified. It does not provide a real consultation or verify professional credentials.
+
+AI graph extraction uses the existing HealthReview endpoint with mode=graph, requires consent, and accepts only permitted reported categories and exact record quotes. Users accept or remove candidate evidence links; links are session-only and do not assert diseases or causation. Deploy the updated HealthReview function before using extraction.
+
+Explicit encrypted device save uses IndexedDB with an account-scoped key and encrypted owner binding, reusing AES-GCM/PBKDF2. Workspace exports now also include external opinion notes. These are optional, not automatic, and there is no cloud synchronization. Browser data deletion removes local copies; retain an encrypted file backup. The passphrase is not persisted.
+
+The GitHub Actions workflow includes both unit tests and a production build. Verify the Base44 backend, IndexedDB on supported devices, AI responses, mobile behavior and clinical limitations before production use.
