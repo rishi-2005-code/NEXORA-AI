@@ -5,7 +5,7 @@ import { BleClient } from '@capacitor-community/bluetooth-le';
 const SERVICE = '0000180d-0000-1000-8000-00805f9b34fb';
 const MEASUREMENT = '00002a37-0000-1000-8000-00805f9b34fb';
 
-export default function NativeWatchConnect() {
+export default function NativeWatchConnect({ onSaveReading, saving = false }) {
   const [device, setDevice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [heartRate, setHeartRate] = useState(null);
@@ -105,7 +105,14 @@ export default function NativeWatchConnect() {
       </button>
       {message && <p role="status" className="text-sm text-white/70">{message}</p>}
       {device && <p className="text-xl font-semibold">{heartRate === null ? 'Awaiting reading' : `${heartRate} bpm`}</p>}
-      <p className="text-xs text-white/50">Live readings are not saved or sent to the cloud by this component.</p>
+      {device && onSaveReading && (
+        <button type="button" disabled={busy || saving || !Number.isFinite(heartRate) || heartRate <= 0}
+          onClick={() => onSaveReading(heartRate)}
+          className="rounded-full bg-[#418E66] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          {saving ? 'Saving…' : 'Save displayed reading'}
+        </button>
+      )}
+      <p className="text-xs text-white/50">Live readings stay on this device unless you choose to save one to your account. Saved readings use the time of saving.</p>
     </section>
   );
 }

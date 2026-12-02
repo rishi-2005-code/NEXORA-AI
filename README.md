@@ -13,7 +13,7 @@ VitalKin AI (LifeLine Dynamics) is a health companion app that brings AI-assiste
 - **Appointments**: book and manage appointments
 - **Video consult**: talk to a care provider remotely
 - **Pharmacy**: medicine-related services
-- **Watch**: wearable and health monitoring view
+- **Watch**: wearable health monitoring, explicit Bluetooth heart-rate capture, source-labelled history, and separate human/pet reading summaries
 - **SOS (102)**: one-tap emergency access
 - **Nearby care**: find care providers close to you
 
@@ -64,6 +64,12 @@ npm run build
 ```
 
 The output goes to the `dist` folder.
+
+### Watch history and tests
+
+On the Watch screen, select Human or Pet collar, connect a compatible native Bluetooth LE heart-rate device, and choose **Save displayed reading** to store a snapshot in the existing Vital entity. Readings are not uploaded automatically. The history summary describes up to 30 recent saved records for the selected subject (latest, average and range of heart rate and SpO2; latest step reading; logged falls). It is not a medical assessment, continuous monitoring, or an emergency alert.
+
+Run `npm test` (Node.js 22 recommended) to check the reading-validation and summary logic without a backend. Native Bluetooth and the authenticated Base44 save flow require device/integration testing.
 
 ---
 
