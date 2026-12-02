@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { normalizeTask, normalizePlan, taskStatus, summarizePlan, updateTaskStatus, buildCalendar } from '../src/lib/carePlanner.mjs';
+import { savePlan, loadPlan, hasSavedPlan, deletePlan } from '../src/lib/carePlannerStorage.mjs';
+const task={id:'12345678-1234-4123-8123-123456789abc',kind:'pet',alias:'Private alias',category:'follow_up',title:'Private condition',note:'Private note',due:'2027-01-01T12:00:00.000Z',status:'pending',resolvedAt:null};
+const plan={version:1,tasks:[task]};
+test('validates dates and task status; rejects duplicate IDs',()=>{assert.deepEqual(normalizePlan(plan),plan);assert.throws(()=>normalizeTask({...task,due:'2027-02-30T12:00:00.000Z'}));assert.throws(()=>normalizePlan({version:1,tasks:[task,task]}));assert.throws(()=>normalizeTask({...task,status:'done'}));});
+test('overdue, upcoming and seven-day summary',()=>{assert.equal(taskStatus(task,Date.parse(task.due)),'overdue');assert.deepEqual(summarizePlan([task],Date.parse('2026-12-31T12:00:00Z')),{overdue:0,upcoming:1,nextSevenDays:1,done:0,skipped:0});});
+test('completion and reopen preserve task',()=>{const done=updateTaskStatus(task,'done',task.due);assert.equal(done.resolvedAt,task.due);assert.equal(taskStatus(done,0),'done');assert.deepEqual(updateTaskStatus(done,'pending',task.due),task);});
+test('calendar excludes private details and completed tasks',()=>{const cal=buildCalendar([task],task.due);assert.match(cal,/DTSTART:20270101T120000Z/);assert.match(cal,/SUMMARY:Personal reminder/);assert.doesNotMatch(cal,/Private|follow_up|pet/);assert.throws(()=>buildCalendar([updateTaskStatus(task,'done',task.due)],task.due));});
+test('encrypted account-bound persistence',async()=>{const data=new Map();const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};const pass='a strong test passphrase';await savePlan('account-a',plan,pass,storage,webcrypto);assert.equal(hasSavedPlan('account-a',storage),true);assert.equal(hasSavedPlan('account-b',storage),false);assert.doesNotMatch([...data.values()][0],/Private alias/);assert.deepEqual(await loadPlan('account-a',pass,storage,webcrypto),plan);await assert.rejects(loadPlan('account-a','wrong passphrase',storage,webcrypto));data.set('nexora-care-plan:v1:account-b',[...data.values()][0]);await assert.rejects(loadPlan('account-b',pass,storage,webcrypto));deletePlan('account-a',storage);assert.equal(hasSavedPlan('account-a',storage),false);});

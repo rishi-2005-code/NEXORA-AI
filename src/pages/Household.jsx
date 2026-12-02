@@ -50,6 +50,11 @@ export default function Household() {
         <p className="text-xs text-white/60 mt-1">Document a shared event and prepare separate human and pet care reports.</p>
       </Link>
 
+      <Link to="/care-planner" className="block rounded-xl border border-neutral-800 bg-neutral-900/60 p-4">
+        <p className="font-semibold text-[#8fb347]">One Health Care Planner ›</p>
+        <p className="text-xs text-white/60 mt-1">Organize follow-ups and export private calendar reminders.</p>
+      </Link>
+
       <form onSubmit={add} className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">

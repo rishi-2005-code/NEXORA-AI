@@ -8,6 +8,8 @@ NEXORA AI (LifeLine Dynamics) is a health companion app that brings AI-assisted 
 
 ## Features
 
+- **One Health Care Planner**: human and pet follow-up tasks, overdue/weekly summaries, completion history, account-scoped encrypted local snapshots and privacy-minimized calendar export. No LLM integration calls. User-entered schedules only; no automatic notifications or clinical recommendations.
+
 - **NEXORA Health Intelligence**: [six-feature workspace documentation](docs/health-intelligence.md), including graph, baseline, AI visit review, searchable memory, encrypted passport, and event analytics
 
 - **AI Consult**: start a conversation with an AI health assistant

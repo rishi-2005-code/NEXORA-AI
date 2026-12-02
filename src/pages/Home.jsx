@@ -144,6 +144,11 @@ export default function Home() {
           <button onClick={()=>navigate("/health-intelligence")} className="rounded-xl bg-[#418E66] px-4 py-2 text-sm font-semibold">Open intelligence workspace</button>
         </section>
 
+        <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4 flex flex-wrap gap-3 items-center justify-between">
+          <div><h3 className="font-semibold">One Health Care Planner</h3><p className="text-xs text-white/60">Track follow-ups, appointments and care tasks for people and pets.</p></div>
+          <button onClick={()=>navigate("/care-planner")} className="rounded-xl bg-[#418E66] px-4 py-2 text-sm font-semibold">Open care planner</button>
+        </section>
+
         {/* Vitals */}
         <section>
           <div className="flex items-center justify-between mb-3 select-none">
