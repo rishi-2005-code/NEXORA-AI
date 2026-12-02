@@ -10,6 +10,7 @@ VitalKin AI (LifeLine Dynamics) is a health companion app that brings AI-assiste
 
 - **AI Consult**: start a conversation with an AI health assistant
 - **Pet Vet AI**: guidance for pet health questions
+- **One Health Incident Timeline**: document shared household events with separate timestamped human/pet observations, audience-specific handoff exports, and importable local journal files
 - **Appointments**: book and manage appointments
 - **Video consult**: talk to a care provider remotely
 - **Pharmacy**: medicine-related services
@@ -64,6 +65,14 @@ npm run build
 ```
 
 The output goes to the `dist` folder.
+
+### One Health Incident Timeline
+
+Open the timeline from Home or Household. Enter an event title and optional shared context; add timestamped human and pet observations using aliases. Filter and review the combined timeline, then export a doctor or veterinarian text report. Each report omits the other category's observation details but includes shared context and the other category's count. Export a versioned JSON journal to resume later using Import journal file.
+
+This feature does not send journal entries to the backend or an AI service, infer disease, or provide emergency alerts. The page session is temporary; exported files are unencrypted and should be stored and shared carefully. Shared context must not contain private details intended for only one audience. Times are displayed locally and exported in UTC.
+
+The dependency-free unit tests for journal validation, ordering and report separation run with `npm test`. Browser downloads and mobile WebView behavior require integration testing.
 
 ### Watch history and tests
 

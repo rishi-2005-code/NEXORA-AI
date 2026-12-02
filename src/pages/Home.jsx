@@ -134,6 +134,11 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4 flex flex-wrap gap-3 items-center justify-between">
+          <div className="min-w-0"><h3 className="font-semibold">One Health Incident Timeline</h3><p className="text-xs text-white/60 mt-1">Record a shared event for humans and pets and create separate care handoffs.</p></div>
+          <button onClick={() => navigate("/one-health")} className="rounded-xl bg-[#418E66] px-4 py-2 text-sm font-semibold">Open timeline</button>
+        </section>
+
         {/* Vitals */}
         <section>
           <div className="flex items-center justify-between mb-3 select-none">

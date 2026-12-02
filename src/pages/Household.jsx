@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,11 @@ export default function Household() {
         <h1 className="text-2xl font-bold">Household Health Hub</h1>
         <p className="text-sm text-white/55 mt-1">One shared record for every family member and pet — vaccinations, meds &amp; check-ups.</p>
       </header>
+
+      <Link to="/one-health" className="block rounded-xl border border-neutral-800 bg-neutral-900/60 p-4">
+        <p className="font-semibold text-[#8fb347]">One Health Incident Timeline ›</p>
+        <p className="text-xs text-white/60 mt-1">Document a shared event and prepare separate human and pet care reports.</p>
+      </Link>
 
       <form onSubmit={add} className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-3">
         <div className="grid grid-cols-2 gap-3">
