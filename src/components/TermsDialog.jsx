@@ -8,7 +8,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-const STORAGE_KEY = "vitalkin_tc_accepted";
+const STORAGE_KEY = "nexora_tc_accepted";
 
 const POINTS = [
   { t: "Not a substitute for a doctor", d: "NEXORA AI gives general guidance only. It never replaces professional medical advice, diagnosis, or emergency care. In an emergency, call 102 / your local emergency number." },

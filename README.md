@@ -47,7 +47,7 @@ Create a `.env.local` file in the project root with the backend settings:
 
 ```
 VITE_BASE44_APP_ID=your_app_id
-VITE_BASE44_APP_BASE_URL=https://vitalkin.base44.app
+VITE_BASE44_APP_BASE_URL=https://nexora.base44.app
 ```
 
 The app needs these two values to connect to its backend. Without them it will open but load no data. The NEXORA rebrand preserves the existing Base44 hostname and mobile application identifiers for backend connectivity and signing/update compatibility. Change these only as part of a coordinated deployment migration.
@@ -107,7 +107,7 @@ The web app is wrapped in an Android shell using [Capacitor](https://capacitorjs
 
    ```
    npm install @capacitor/core @capacitor/cli @capacitor/android
-   npx cap init NEXORA com.vitalkin.app --web-dir=dist
+   npx cap init NEXORA com.nexora.app --web-dir=dist
    npx cap add android
    npx cap sync android
    ```
@@ -132,13 +132,13 @@ To avoid this, point the app at the live site in `capacitor.config.ts`:
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.vitalkin.app',
+  appId: 'com.nexora.app',
   appName: 'NEXORA',
   webDir: 'dist',
   server: {
-    url: 'https://vitalkin.base44.app',
+    url: 'https://nexora.base44.app',
     androidScheme: 'https',
-    allowNavigation: ['vitalkin.base44.app', 'app.base44.com', '*.base44.com', '*.base44.app']
+    allowNavigation: ['nexora.base44.app', 'app.base44.com', '*.base44.com', '*.base44.app']
   }
 };
 

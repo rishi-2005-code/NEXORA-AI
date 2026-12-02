@@ -7,7 +7,7 @@ on:
         description: Published Base44 app URL (https://...)
         required: true
         type: string
-        default: https://vitalkin.base44.app
+        default: https://nexora.base44.app
       base44_app_id:
         description: Base44 app ID (not an API key or access token)
         required: true
@@ -21,7 +21,7 @@ on:
         description: iOS bundle identifier (must match Apple profile if signing)
         required: true
         type: string
-        default: com.vitalkin.ai
+        default: com.nexora.ai
 
 permissions:
   contents: read

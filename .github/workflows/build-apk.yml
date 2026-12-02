@@ -70,7 +70,7 @@ jobs:
           if (updated === code) throw new Error('Base44 client changed; review serverUrl before building.');
           fs.writeFileSync(path, updated);
           fs.writeFileSync('capacitor.config.json', JSON.stringify({
-            appId: 'com.vitalkin.ai',
+            appId: 'com.nexora.ai',
             appName: 'NEXORA AI',
             webDir: 'dist'
           }, null, 2));
