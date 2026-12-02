@@ -23,6 +23,7 @@ import ComingSoon from '@/pages/ComingSoon';
 import MedicalId from '@/pages/MedicalId';
 import Household from '@/pages/Household';
 import OneHealth from '@/pages/OneHealth';
+import HealthIntelligence from '@/pages/HealthIntelligence';
 import BloodDonor from '@/pages/BloodDonor';
 import Responders from '@/pages/Responders';
 import Login from '@/pages/Login';
@@ -73,6 +74,7 @@ const AuthenticatedApp = () => {
           <Route path="/ayush" element={<Ayush />} />
           <Route path="/household" element={<Household />} />
           <Route path="/one-health" element={<OneHealth />} />
+          <Route path="/health-intelligence" element={<HealthIntelligence />} />
           <Route path="/medical-id" element={<MedicalId />} />
           <Route path="/blood" element={<BloodDonor />} />
           <Route path="/responders" element={<Responders />} />

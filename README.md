@@ -8,6 +8,8 @@ VitalKin AI (LifeLine Dynamics) is a health companion app that brings AI-assiste
 
 ## Features
 
+- **NEXORA Health Intelligence**: [six-feature workspace documentation](docs/health-intelligence.md), including graph, baseline, AI visit review, searchable memory, encrypted passport, and event analytics
+
 - **AI Consult**: start a conversation with an AI health assistant
 - **Pet Vet AI**: guidance for pet health questions
 - **One Health Incident Timeline**: document shared household events with separate timestamped human/pet observations, audience-specific handoff exports, and importable local journal files

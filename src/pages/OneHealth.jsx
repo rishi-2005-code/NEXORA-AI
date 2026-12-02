@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Activity, Download, FileUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,6 +82,7 @@ export default function OneHealth() {
         <h1 className="text-2xl font-bold flex items-center gap-2"><Activity className="w-6 h-6 text-[#8fb347]" /> One Health Incident Timeline</h1>
         <p className="text-sm text-white/60 mt-2">Document human and pet observations around one shared event, then prepare separate reports for a doctor or veterinarian.</p>
       </header>
+      <Link to="/health-intelligence" className="block text-sm text-[#8fb347] underline">Open Health Intelligence workspace (export this journal first)</Link>
       <div className="rounded-xl border border-neutral-700 p-3 text-xs text-white/70 space-y-2">
         <p>This is a record of observations, not a diagnostic or emergency service. A shared event does not prove a shared cause. For urgent concerns, seek appropriate medical or veterinary care promptly.</p>
         <p>Entries stay in this page session. Export a journal file before leaving or refreshing. Files are not encrypted; use aliases and share only with the intended recipient. Shared context appears in both handoffs, so keep private details in individual observations.</p>
