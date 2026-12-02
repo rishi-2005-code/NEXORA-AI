@@ -53,8 +53,8 @@ export default function OneHealth() {
   function exportJournal(kind) {
     try {
       const valid = normalizeIncident(journal);
-      if (kind === "json") downloadFile(JSON.stringify(valid, null, 2), "vitalkin-incident.json", "application/json");
-      else downloadFile(buildHandoff(valid, kind), "vitalkin-" + kind + "-handoff.txt", "text/plain;charset=utf-8");
+      if (kind === "json") downloadFile(JSON.stringify(valid, null, 2), "nexora-incident.json", "application/json");
+      else downloadFile(buildHandoff(valid, kind), "nexora-" + kind + "-handoff.txt", "text/plain;charset=utf-8");
       setMessage("Download requested. Check your device's downloads.");
     } catch (error) { setMessage(error.message); }
   }

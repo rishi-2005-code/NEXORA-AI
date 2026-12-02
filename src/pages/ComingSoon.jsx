@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Sparkles } from "lucide-react";
 
-export default function ComingSoon({ title = "Coming soon", note = "This module is on the roadmap for VitalKin AI." }) {
+export default function ComingSoon({ title = "Coming soon", note = "This module is on the roadmap for NEXORA AI." }) {
   const navigate = useNavigate();
   return (
     <div className="px-4 pt-6 space-y-4">

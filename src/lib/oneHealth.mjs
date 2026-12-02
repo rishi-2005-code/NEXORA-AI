@@ -30,7 +30,7 @@ export function buildHandoff(incident, kind) {
   const rows=timeline(journal,kind);
   const otherCount=journal.observations.length-rows.length;
   return [
-    'VITALKIN AI — ONE HEALTH HANDOFF',
+    'NEXORA AI — ONE HEALTH HANDOFF',
     'Audience: '+(kind==='human'?'Human healthcare professional':'Veterinarian'),
     'Incident: '+journal.title,
     'Shared context (user-entered): '+(journal.context||'Not provided'),

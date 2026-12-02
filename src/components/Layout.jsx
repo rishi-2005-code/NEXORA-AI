@@ -21,7 +21,7 @@ export default function Layout() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold leading-none tracking-tight">
-              VitalKin <span className="text-[#418E66]">AI</span>
+              NEXORA <span className="text-[#418E66]">AI</span>
             </h1>
             <p className="text-[11px] text-white/50 leading-none mt-1">LifeLine Dynamics</p>
           </div>

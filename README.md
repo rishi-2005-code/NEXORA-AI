@@ -1,8 +1,8 @@
-# VitalKin AI
+# NEXORA AI
 
 **Your AI health & lifeline companion, for humans and pets.**
 
-VitalKin AI (LifeLine Dynamics) is a health companion app that brings AI-assisted consultation, emergency help, and everyday care tools into one mobile-friendly interface.
+NEXORA AI (LifeLine Dynamics) is a health companion app that brings AI-assisted consultation, emergency help, and everyday care tools into one mobile-friendly interface.
 
 ---
 
@@ -37,8 +37,8 @@ VitalKin AI (LifeLine Dynamics) is a health companion app that brings AI-assiste
 
 ### Prerequisites
 
-1. Clone the repository: `git clone https://github.com/ShreyaGaigawale12/VITAL-KIN-AI.git`
-2. Go into the project folder: `cd VITAL-KIN-AI`
+1. Clone the repository: `git clone https://github.com/rishi-2005-code/NEXORA-AI.git`
+2. Go into the project folder: `cd NEXORA-AI`
 3. Install dependencies: `npm install`
 
 ### Configure the app
@@ -50,7 +50,7 @@ VITE_BASE44_APP_ID=your_app_id
 VITE_BASE44_APP_BASE_URL=https://vitalkin.base44.app
 ```
 
-The app needs these two values to connect to its backend. Without them it will open but load no data.
+The app needs these two values to connect to its backend. Without them it will open but load no data. The NEXORA rebrand preserves the existing Base44 hostname and mobile application identifiers for backend connectivity and signing/update compatibility. Change these only as part of a coordinated deployment migration.
 
 ### Run in development
 
@@ -95,7 +95,7 @@ The web app is wrapped in an Android shell using [Capacitor](https://capacitorjs
 
 ### Steps
 
-1. Work in a folder **outside OneDrive** (for example `C:\dev\VITAL-KIN-AI` on Windows). OneDrive and background Java processes can lock files and cause `EPERM` errors during `npx cap sync`.
+1. Work in a folder **outside OneDrive** (for example `C:\dev\NEXORA-AI` on Windows). OneDrive and background Java processes can lock files and cause `EPERM` errors during `npx cap sync`.
 2. Install and build the web app:
 
    ```
@@ -107,7 +107,7 @@ The web app is wrapped in an Android shell using [Capacitor](https://capacitorjs
 
    ```
    npm install @capacitor/core @capacitor/cli @capacitor/android
-   npx cap init VitalKin com.vitalkin.app --web-dir=dist
+   npx cap init NEXORA com.vitalkin.app --web-dir=dist
    npx cap add android
    npx cap sync android
    ```
@@ -133,7 +133,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.vitalkin.app',
-  appName: 'VitalKin',
+  appName: 'NEXORA',
   webDir: 'dist',
   server: {
     url: 'https://vitalkin.base44.app',

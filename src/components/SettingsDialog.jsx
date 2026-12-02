@@ -32,7 +32,7 @@ export default function SettingsDialog({ open, onClose }) {
         <DialogContent className="bg-neutral-950 border-neutral-800 text-white">
           <DialogHeader>
             <DialogTitle>Settings</DialogTitle>
-            <DialogDescription className="text-white/50">Manage your VitalKin AI account & data.</DialogDescription>
+            <DialogDescription className="text-white/50">Manage your NEXORA AI account & data.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
             <div className="flex items-center gap-3 p-3 rounded-xl bg-white/5">
@@ -62,7 +62,7 @@ export default function SettingsDialog({ open, onClose }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete your account?</AlertDialogTitle>
             <AlertDialogDescription className="text-white/60">
-              This permanently removes your VitalKin AI profile and health records. This action cannot be undone.
+              This permanently removes your NEXORA AI profile and health records. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

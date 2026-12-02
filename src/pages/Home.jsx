@@ -72,11 +72,11 @@ export default function Home() {
         {/* Hero banner */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#377d61] to-[#3f8d6d] shadow-xl">
           <div className="absolute -top-6 -right-4 w-32 h-32 rounded-full overflow-hidden ring-4 ring-white/20 shadow-lg">
-            <Image src={HERO_AVATAR} alt="VitalKin assistant" className="w-full h-full object-cover" fittingType="fill" />
+            <Image src={HERO_AVATAR} alt="NEXORA assistant" className="w-full h-full object-cover" fittingType="fill" />
           </div>
           <div className="p-8 pr-36">
             <p className="text-white/80 text-sm">Welcome to</p>
-            <h2 className="text-4xl font-bold text-white leading-tight">VitalKin AI</h2>
+            <h2 className="text-4xl font-bold text-white leading-tight">NEXORA AI</h2>
             <p className="text-white/90 text-lg mt-1">Your AI health & lifeline companion — for humans and pets.</p>
             <div className="flex flex-wrap gap-3 mt-5">
               <button onClick={() => navigate("/consult")} className="flex items-center gap-2 bg-white text-black text-sm font-semibold px-5 py-2.5 rounded-full hover:scale-[1.03] active:scale-95 transition shadow">

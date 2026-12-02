@@ -1,4 +1,4 @@
-name: Build VITAL-KIN-AI IPA
+name: Build NEXORA-AI IPA
 
 on:
   workflow_dispatch:
@@ -63,7 +63,7 @@ jobs:
           const updated = code.replace(/serverUrl\s*:\s*(['"])\1/, 'serverUrl: appBaseUrl');
           if (updated === code && !/serverUrl\s*:\s*appBaseUrl\b/.test(code)) throw new Error('Base44 client changed; review serverUrl before building.');
           fs.writeFileSync(path, updated);
-          fs.writeFileSync('capacitor.config.json', JSON.stringify({appId, appName: 'VITAL KIN AI', webDir: 'dist'}, null, 2));
+          fs.writeFileSync('capacitor.config.json', JSON.stringify({appId, appName: 'NEXORA AI', webDir: 'dist'}, null, 2));
           JS
       - name: Build React and generate iOS project
         run: |
@@ -78,7 +78,7 @@ jobs:
           from pathlib import Path
           path = Path('ios/App/App/Info.plist')
           data = plistlib.loads(path.read_bytes())
-          data['NSBluetoothAlwaysUsageDescription'] = 'VITAL KIN AI uses Bluetooth to connect to compatible heart-rate devices with your permission.'
+          data['NSBluetoothAlwaysUsageDescription'] = 'NEXORA AI uses Bluetooth to connect to compatible heart-rate devices with your permission.'
           path.write_bytes(plistlib.dumps(data, sort_keys=False))
           PY
           test -d ios/App/App.xcworkspace
@@ -93,7 +93,7 @@ jobs:
           ditto "$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/App.app"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cd "$RUNNER_TEMP/ipa"
-          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/output/VITAL-KIN-AI-unsigned.ipa"
+          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/output/NEXORA-AI-unsigned.ipa"
 
           # Separate workflow step (six-space indentation before the dash).
       - name: Install Apple distribution signing materials
@@ -161,17 +161,17 @@ jobs:
         if: ${{ inputs.signed_ipa }}
         run: |
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VitalKin.xcarchive" archive
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VitalKin.xcarchive" \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/NEXORA.xcarchive" archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/NEXORA.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
           mkdir -p output
           ipas=("$RUNNER_TEMP/export/"*.ipa)
           test "${#ipas[@]}" -eq 1 && test -f "${ipas[0]}"
-          cp "${ipas[0]}" output/VITAL-KIN-AI.ipa
+          cp "${ipas[0]}" output/NEXORA-AI.ipa
       - name: Upload IPA
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ inputs.signed_ipa && 'VITAL-KIN-AI-IPA' || 'VITAL-KIN-AI-UNSIGNED-IPA' }}
+          name: ${{ inputs.signed_ipa && 'NEXORA-AI-IPA' || 'NEXORA-AI-UNSIGNED-IPA' }}
           path: output/*.ipa
           if-no-files-found: error
       - name: Remove signing material

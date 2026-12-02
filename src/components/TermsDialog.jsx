@@ -11,7 +11,7 @@ import {
 const STORAGE_KEY = "vitalkin_tc_accepted";
 
 const POINTS = [
-  { t: "Not a substitute for a doctor", d: "VitalKin AI gives general guidance only. It never replaces professional medical advice, diagnosis, or emergency care. In an emergency, call 102 / your local emergency number." },
+  { t: "Not a substitute for a doctor", d: "NEXORA AI gives general guidance only. It never replaces professional medical advice, diagnosis, or emergency care. In an emergency, call 102 / your local emergency number." },
   { t: "Your data is secured", d: "Your health records, vitals and chats are stored securely and tied to your account. We never sell your data. Only you and those you authorise can access it." },
   { t: "AI can be wrong", d: "Symptom checks and snake identification are estimates, not a diagnosis. Always use your judgement and seek professional help when unsure." },
   { t: "Use at your own risk", d: "You are responsible for decisions made using this app. LifeLine Dynamics is not liable for outcomes from acting on app guidance." },
@@ -40,7 +40,7 @@ export default function TermsDialog() {
           </div>
           <DialogTitle className="text-xl">Terms &amp; Conditions</DialogTitle>
           <DialogDescription className="text-white/55">
-            Please review before using VitalKin AI.
+            Please review before using NEXORA AI.
           </DialogDescription>
         </DialogHeader>
 

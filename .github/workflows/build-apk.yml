@@ -1,4 +1,4 @@
-name: Build VITAL-KIN-AI APK
+name: Build NEXORA-AI APK
 
 on:
   workflow_dispatch:
@@ -71,7 +71,7 @@ jobs:
           fs.writeFileSync(path, updated);
           fs.writeFileSync('capacitor.config.json', JSON.stringify({
             appId: 'com.vitalkin.ai',
-            appName: 'VITAL KIN AI',
+            appName: 'NEXORA AI',
             webDir: 'dist'
           }, null, 2));
           JS
@@ -85,9 +85,9 @@ jobs:
         working-directory: android
         run: bash ./gradlew assembleDebug --no-daemon
       - name: Collect APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk VITAL-KIN-AI.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk NEXORA-AI.apk
       - uses: actions/upload-artifact@v6
         with:
-          name: VITAL-KIN-AI-APK
-          path: VITAL-KIN-AI.apk
+          name: NEXORA-AI-APK
+          path: NEXORA-AI.apk
           if-no-files-found: error

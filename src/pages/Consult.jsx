@@ -124,7 +124,7 @@ export default function Consult() {
         <div className="w-24 h-24 rounded-full overflow-hidden bg-neutral-900 ring-2 ring-[#418E66]/40 mb-3">
           <Image src={subject === "pet" ? PET_AVATAR : HUMAN_AVATAR} alt="assistant" className="w-full h-full object-cover" />
         </div>
-        <h2 className="font-bold text-lg">{subject === "pet" ? "VitalKin Pet Vet" : "VitalKin AI"}</h2>
+        <h2 className="font-bold text-lg">{subject === "pet" ? "NEXORA Pet Vet" : "NEXORA AI"}</h2>
         <p className="text-sm text-white/55 mt-1">
           {subject === "pet" ? "Tell me about your pet's symptoms. Share a photo of the affected area." : "Describe your symptoms. Share a photo or use voice — I can assess what I see."}
         </p>
