@@ -1,0 +1,37 @@
+name: Build VitalKin independent APK
+on:
+  workflow_dispatch:
+    inputs:
+      supabase_url:
+        description: Supabase project URL
+        required: true
+        type: string
+      supabase_publishable_key:
+        description: Public publishable or anon key (never service role)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ inputs.supabase_url }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.supabase_publishable_key }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-audit --no-fund && npm install --no-audit --no-fund --save-exact @capacitor/cli@7 @capacitor/android@7 @capacitor/core@7
+      - run: npm run build
+      - run: npx cap init VitalKin com.vitalkin.independent --web-dir=dist && npx cap add android && npx cap sync android
+      - run: cd android && bash ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VitalKin-Independent-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk

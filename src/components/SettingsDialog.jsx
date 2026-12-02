@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Trash2, User, Shield, Heart } from "lucide-react";
 
@@ -14,9 +14,9 @@ export default function SettingsDialog({ open, onClose }) {
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      await base44.auth.updateMe({ _deleted: true });
-      toast({ title: "Account scheduled for deletion" });
-      await base44.auth.logout();
+      await vitalClient.auth.deleteAccount();
+      toast({ title: "Account deleted" });
+      await vitalClient.auth.logout().catch(()=>{});
       window.location.href = "/login";
     } catch (e) {
       toast({ title: "Could not delete account", description: e.message, variant: "destructive" });
@@ -52,6 +52,7 @@ export default function SettingsDialog({ open, onClose }) {
             <Button variant="destructive" className="w-full" onClick={() => setConfirmOpen(true)}>
               <Trash2 className="w-4 h-4 mr-2" /> Delete Account
             </Button>
+            <Button variant="outline" className="w-full" onClick={async()=>{try{await vitalClient.auth.logout();window.location.href="/login";}catch(e){toast({title:"Logout failed",description:e.message,variant:"destructive"});}}}>Sign out</Button>
             <Button variant="ghost" className="w-full text-white/70" onClick={onClose}>Close</Button>
           </DialogFooter>
         </DialogContent>

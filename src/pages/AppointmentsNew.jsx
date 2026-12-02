@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { ChevronDown } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 
 const SPECIALTIES = ["General physician", "Cardiology", "Pediatrics", "Dermatology", "Orthopedics", "Veterinarian"];
@@ -25,8 +25,8 @@ export default function AppointmentsNew() {
     if (!name || !date) { toast({ title: "Name and date required", variant: "destructive" }); return; }
     setSaving(true);
     try {
-      await base44.entities.Appointment.create({ subject, patient_name: name, specialty, type, date, time, status: "requested" });
-      toast({ title: "Appointment requested" });
+      await vitalClient.entities.Appointment.create({ subject, patient_name: name, specialty, type, date, time, status: "draft" });
+      toast({ title: "Appointment draft saved" });
       navigate("/appointments");
     } catch (e) { toast({ title: "Failed", description: e.message, variant: "destructive" }); }
     finally { setSaving(false); }
@@ -85,7 +85,7 @@ export default function AppointmentsNew() {
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full mt-1 bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-3 text-sm outline-none [color-scheme:dark]" />
       </div>
 
-      <Button onClick={submit} disabled={saving} className="w-full bg-[#418E66] text-white">Request appointment</Button>
+      <Button onClick={submit} disabled={saving} className="w-full bg-[#418E66] text-white">Save appointment draft</Button>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ export default function Household() {
   const [form, setForm] = useState({ name: "", relation: "", kind: "human", blood_type: "", conditions: "", medications: "", emergency_contact: "" });
 
   const load = async () => {
-    try { setMembers(await base44.entities.Household.list("-created_date", 50)); }
+    try { setMembers(await vitalClient.entities.Household.list("-created_date", 50)); }
     catch {} finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -24,7 +24,7 @@ export default function Household() {
     if (!form.name) return toast({ title: "Name required", variant: "destructive" });
     setAdding(true);
     try {
-      await base44.entities.Household.create(form);
+      await vitalClient.entities.Household.create(form);
       setForm({ name: "", relation: "", kind: "human", blood_type: "", conditions: "", medications: "", emergency_contact: "" });
       await load();
       toast({ title: "Member added" });
@@ -33,7 +33,7 @@ export default function Household() {
   };
 
   const remove = async (id) => {
-    try { await base44.entities.Household.delete(id); await load(); }
+    try { await vitalClient.entities.Household.delete(id); await load(); }
     catch (e) { toast({ title: "Delete failed", variant: "destructive" }); }
   };
 

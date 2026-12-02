@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Leaf, Loader2, Plus, Send } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import PullToRefresh from "@/components/PullToRefresh";
 
@@ -22,14 +22,15 @@ export default function Ayush() {
   const [logging, setLogging] = useState(false);
   const [form, setForm] = useState({ concern: "", remedy: "", practitioner: "", notes: "" });
 
-  const load = async () => { try { setRecords(await base44.entities.AyushRecord.list("-date", 20)); } catch {} };
+  const load = async () => { try { setRecords(await vitalClient.entities.AyushRecord.list("-date", 20)); } catch {} };
   useEffect(() => { load(); }, []);
 
   const ask = async () => {
     if (!concern) { toast({ title: "Describe your concern", variant: "destructive" }); return; }
+    if (!window.confirm("Send this text to the configured private AI service for non-diagnostic visit preparation? Avoid identifying details.")) return;
     setLoading(true); setAdvice(null);
     try {
-      const res = await base44.functions.invoke("AyushConsult", { system, concern });
+      const res = await vitalClient.functions.invoke("AyushConsult", { system, concern, consent: true });
       setAdvice(res.data?.result || res.data);
     } catch (e) { toast({ title: "Failed", description: e.message, variant: "destructive" }); }
     finally { setLoading(false); }
@@ -38,7 +39,7 @@ export default function Ayush() {
   const save = async () => {
     if (!form.concern) { toast({ title: "Concern required", variant: "destructive" }); return; }
     try {
-      await base44.entities.AyushRecord.create({ system, ...form, date: new Date().toISOString().slice(0, 10) });
+      await vitalClient.entities.AyushRecord.create({ system, ...form, date: new Date().toISOString().slice(0, 10) });
       setForm({ concern: "", remedy: "", practitioner: "", notes: "" });
       setLogging(false);
       load();
@@ -50,7 +51,7 @@ export default function Ayush() {
       <div className="px-4 pt-4 pb-6 space-y-5 max-w-3xl mx-auto">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2"><Leaf className="w-6 h-6 text-[#8fb347]" /> AYUSH care</h2>
-          <p className="text-white/50 text-sm">Consult or log Ayurveda, Yoga, Unani, Siddha & Homeopathy.</p>
+          <p className="text-white/50 text-sm">Prepare questions for a qualified practitioner or log existing care. No treatment recommendations.</p>
         </div>
 
         <div className="flex bg-neutral-900 rounded-full p-1 select-none overflow-x-auto" style={{ overscrollBehaviorX: "none" }}>

@@ -1,156 +1,27 @@
-# VitalKin AI
+# VitalKin AI — Independent Edition
 
-**Your AI health & lifeline companion, for humans and pets.**
+This branch is based on the original VitalKin source commit `f9d5ebf0d46b1200477c4b7fc1e2256fd6311901` (November 30, 2026), before the later NEXORA changes. Main is unchanged. It retains the original React navigation, layout and core record screens but replaces the backend SDK, plugin and hosted artwork with Supabase and local assets.
 
-VitalKin AI (LifeLine Dynamics) is a health companion app that brings AI-assisted consultation, emergency help, and everyday care tools into one mobile-friendly interface.
+## Setup (development / synthetic data only)
 
----
-
-## Features
-
-- **AI Consult**: start a conversation with an AI health assistant
-- **Pet Vet AI**: guidance for pet health questions
-- **Appointments**: book and manage appointments
-- **Video consult**: talk to a care provider remotely
-- **Pharmacy**: medicine-related services
-- **Watch**: wearable and health monitoring view
-- **SOS (102)**: one-tap emergency access
-- **Nearby care**: find care providers close to you
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-| --- | --- |
-| Frontend | React + Vite |
-| Charts | Recharts |
-| Linting | ESLint |
-| Android packaging | Capacitor |
-
----
-
-## Getting Started
-
-### Prerequisites
-
-1. Clone the repository: `git clone https://github.com/ShreyaGaigawale12/VITAL-KIN-AI.git`
-2. Go into the project folder: `cd VITAL-KIN-AI`
-3. Install dependencies: `npm install`
-
-### Configure the app
-
-Create a `.env.local` file in the project root with the backend settings:
-
-```
-VITE_BASE44_APP_ID=your_app_id
-VITE_BASE44_APP_BASE_URL=https://vitalkin.base44.app
-```
-
-The app needs these two values to connect to its backend. Without them it will open but load no data.
-
-### Run in development
-
-```
-npm run dev
-```
-
-Open the local URL that Vite prints.
-
-### Production build
-
-```
-npm run build
-```
-
-The output goes to the `dist` folder.
-
----
-
-## Build an Android APK (for demos and mock use)
-
-The web app is wrapped in an Android shell using [Capacitor](https://capacitorjs.com). This produces a **debug APK** that installs directly on a phone.
-
-### What you need
-
-- Node.js (LTS), Git, and [Android Studio](https://developer.android.com/studio)
-- A `.env.local` file (see above)
-
-### Steps
-
-1. Work in a folder **outside OneDrive** (for example `C:\dev\VITAL-KIN-AI` on Windows). OneDrive and background Java processes can lock files and cause `EPERM` errors during `npx cap sync`.
-2. Install and build the web app:
-
-   ```
+1. Create a **new** Supabase project at https://supabase.com/dashboard.
+2. Run the SQL in `supabase/migrations/202612030001_vitalkin.sql` once in SQL Editor. This creates owner-scoped records, private uploads, row-level security and per-user AI quotas.
+3. Copy `.env.example` to `.env.local`. Enter your project URL and its public publishable (or legacy anon) key. Never use a service-role key in the browser.
+4. In Supabase Auth, configure allowed website redirects and email confirmation. The registration UI accepts a six-digit signup OTP: configure the confirmation template to include {{ .Token }} (or disable confirmation only for synthetic demos). Configure Google OAuth and SMTP if needed. Reset links must redirect to /reset-password. Email/OAuth callbacks in native apps need separate deep-link integration.
+5. Run:
+   ```sh
    npm install
-   npm run build
+   npm test
+   npm run dev
    ```
+6. For deployment, install the Supabase CLI, log in, link your project, and deploy `care-assistant` and `delete-account`. Functions validate the user JWT themselves; the supplied function config disables gateway legacy JWT verification. Use `supabase functions deploy care-assistant --no-verify-jwt` and `supabase functions deploy delete-account --no-verify-jwt` if required. The project-provided server secrets must remain private.
+7. Optional AI: configure server-only `PRIVATE_AI_CHAT_URL` (full HTTPS OpenAI-compatible chat completions endpoint on a privacy-approved private inference service), `PRIVATE_AI_API_KEY`, `PRIVATE_AI_MODEL` using Supabase secrets. The service must permit the intended use; do not send sensitive data to ordinary consumer/free Gemini endpoints. No automatic fallback to any external provider. No AI service configured means a clear unavailable response, not simulated AI.
+8. Build with `npm run build`. Host dist with SPA fallback routing. Android debug APK workflow is supplied; configure the Supabase public inputs. For iOS run Capacitor setup and signing locally; iOS workflow migration is not included.
 
-3. Add Capacitor and the Android platform:
+## Scope and limits
 
-   ```
-   npm install @capacitor/core @capacitor/cli @capacitor/android
-   npx cap init VitalKin com.vitalkin.app --web-dir=dist
-   npx cap add android
-   npx cap sync android
-   ```
+This is an unvalidated development migration. Use synthetic information until access policies, authentication, storage, deletion, privacy, provider agreements, security and clinical workflows are reviewed. Original Base44 user accounts, records, images and server deployments are not transferred. No original proprietary hosted artwork is bundled; local service icons replace it. The original human/pet chat and AYUSH UI uses optional non-diagnostic visit preparation; photos remain local, and snakebite provides fixed urgent-care guidance instead of automated species/venom identification. Medical ID QR is locally generated; anyone with the QR can read it. Appointment/pharmacy features are private drafts; blood donor/responder records are private and not a verified public network. No real payment, delivery, video provider, emergency dispatch, or stock verification is wired up. Storage and AI service usage have their own costs/limits; no Base44 credits are used by the independent runtime.
 
-4. Open the `android` folder in Android Studio and wait for the Gradle sync to finish. If the sync fails with a Java version error, choose **Use JVM 21**.
-5. Build the APK: **Build → Generate App Bundles or APKs → Generate APKs**.
-6. Find the file here:
+Records are bounded to 1000 returned rows per entity in this prototype. Supabase enforces account isolation; validate all data before production. Account deletion removes owned files then the account and cascades records; partial deletion may require a retry. Confirm with a test account before use. AI rate limit is 20 requests/day per authenticated user, not a global cost cap.
 
-   ```
-   android/app/build/outputs/apk/debug/app-debug.apk
-   ```
-
-7. Copy it to your phone, allow installs from unknown sources, and install it.
-
-### Login inside the Android app
-
-Sign-in opens a web page and then redirects back to the app. Inside a Capacitor app the default address is `localhost`, which Chrome cannot reach, so the redirect fails with "This site can't be reached".
-
-To avoid this, point the app at the live site in `capacitor.config.ts`:
-
-```ts
-import type { CapacitorConfig } from '@capacitor/cli';
-
-const config: CapacitorConfig = {
-  appId: 'com.vitalkin.app',
-  appName: 'VitalKin',
-  webDir: 'dist',
-  server: {
-    url: 'https://vitalkin.base44.app',
-    androidScheme: 'https',
-    allowNavigation: ['vitalkin.base44.app', 'app.base44.com', '*.base44.com', '*.base44.app']
-  }
-};
-
-export default config;
-```
-
-Then run `npx cap sync android` and rebuild the APK. Uninstall any older version from the phone before installing the new one.
-
-Notes:
-
-- With `server.url` set, the app needs an internet connection and shows the **published** site.
-- Use **email and password** sign-in. Google blocks its sign-in page inside embedded app windows, so Google login may not work in the APK.
-- This APK is a debug build meant for demos. A Play Store release needs a signed release build.
-
----
-
-## Troubleshooting
-
-| Problem | Fix |
-| --- | --- |
-| Gradle sync times out downloading Gradle | Try a different network, or download the Gradle zip manually and set **Settings → Build Tools → Gradle → Distribution** to **Local installation** |
-| `EPERM: operation not permitted, rmdir` during `npx cap sync` | Move the project out of OneDrive, end leftover `java.exe` processes, delete the `android` folder, and run `npx cap add android` again |
-| Android Studio opens an old copy of the project | Use **File → Close Project**, then open the correct `android` folder |
-| App opens to a blank screen | Make sure `index.html` and `assets` exist in `android/app/src/main/assets/public`, or use `server.url` |
-| Login ends at `localhost` / "site can't be reached" | Use the `server.url` setup above |
-
----
-
-## Links
-
-- Capacitor docs: https://capacitorjs.com/docs
-- Android Studio: https://developer.android.com/studio
+No secrets or personal information should be committed. CI runs pure logic tests and Vite build; live integration, native mobile and clinical validation are separate.

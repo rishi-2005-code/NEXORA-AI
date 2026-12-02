@@ -1,0 +1,5 @@
+project_id = "vitalkin-independent"
+[functions.care-assistant]
+verify_jwt = false
+[functions.delete-account]
+verify_jwt = false

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Camera, Mic, Send, ShieldCheck, AlertTriangle, Leaf, Stethoscope } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Image } from "@/components/ui/image";
 import { Slider } from "@/components/ui/slider";
-import { painColor, painToSeverity } from "@/lib/triageColors";
+import { painColor } from "@/lib/triageColors";
 
-const HUMAN_AVATAR = "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/01cf17905_generated_image.png";
-const PET_AVATAR = "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/c7386bf33_generated_image.png";
+const HUMAN_AVATAR = "/art/service-1.svg";
+const PET_AVATAR = "/art/service-2.svg";
 
 const QUICK = {
   human: ["I have a fever and body ache", "Severe headache since morning", "Stomach pain and nausea", "Chest tightness", "Skin rash with itching", "Cold and sore throat"],
@@ -47,24 +47,26 @@ export default function Consult() {
   };
 
   const send = async (text) => {
+    if (loading) return;
     const content = (text ?? input).trim();
+    if (!content) return;
+    if (!window.confirm("Send this text to the configured private AI service for non-diagnostic visit preparation? Do not include identifying details. Photos are not sent.")) return;
     if (!content && !image) return;
     const userMsg = { role: "user", content, image_url: image, painLevel: pain };
     const newMsgs = [...messages, userMsg];
     setMessages(newMsgs);
     setInput("");
-    const localImage = image;
     setImage(null);
     setLoading(true);
     try {
-      const res = await base44.functions.invoke("AiTriage", {
-        subject, message: content, pain, image_url: localImage, history: messages.map(m => ({ role: m.role, content: m.content }))
+      const res = await vitalClient.functions.invoke("AiTriage", {
+        subject, message: content, consent: true
       });
       const r = res.data?.result || res.data;
-      const sev = r.severity || painToSeverity(pain) || "none";
+      const sev = "none";
       const assistantMsg = {
         role: "assistant",
-        content: r.summary || "I've reviewed your symptoms.",
+        content: r.summary,
         severity: sev,
         remedies: r.home_remedies || [],
         recommendation: r.recommendation || "",
@@ -72,8 +74,8 @@ export default function Consult() {
       };
       setMessages([...newMsgs, assistantMsg]);
       try {
-        await base44.entities.ChatMessage.create({ role: "user", content, subject, painLevel: pain, image_url: localImage });
-        await base44.entities.ChatMessage.create({ role: "assistant", content: r.summary, subject, severity: sev });
+        await vitalClient.entities.ChatMessage.create({ role: "user", content, subject, painLevel: pain, image_url: null });
+        await vitalClient.entities.ChatMessage.create({ role: "assistant", content: r.summary, subject, severity: sev });
       } catch {}
     } catch (e) {
       toast({ title: "Assessment failed", description: e.message, variant: "destructive" });
@@ -85,7 +87,8 @@ export default function Consult() {
   const onPhoto = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    base44.integrations.Core.UploadFile({ file }).then(({ file_url }) => setImage(file_url)).catch(() => toast({ title: "Upload failed", variant: "destructive" }));
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) return toast({title:"Choose a JPEG, PNG or WebP under 5 MB",variant:"destructive"});
+    setImage(URL.createObjectURL(file));
   };
 
   const onMic = () => {
@@ -126,10 +129,11 @@ export default function Consult() {
         </div>
         <h2 className="font-bold text-lg">{subject === "pet" ? "VitalKin Pet Vet" : "VitalKin AI"}</h2>
         <p className="text-sm text-white/55 mt-1">
-          {subject === "pet" ? "Tell me about your pet's symptoms. Share a photo of the affected area." : "Describe your symptoms. Share a photo or use voice — I can assess what I see."}
+          {subject === "pet" ? "Tell me about your pet's symptoms. Photos remain local; this is visit preparation, not diagnosis." : "Prepare notes and questions for a clinician. Photos remain local and are not interpreted."}
         </p>
       </div>
 
+      <p className="mx-4 p-3 rounded-lg border border-amber-700/40 text-xs text-white/70">This optional AI assistant cannot diagnose, assess urgency, recommend treatment, or identify conditions from photos. For urgent symptoms, contact emergency services or a veterinarian promptly. Do not wait for a chatbot.</p>
       {/* Quick start */}
       <div className="px-4 select-none">
         <p className="text-xs text-white/40 mb-2">Quick start</p>

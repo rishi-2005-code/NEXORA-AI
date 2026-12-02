@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +29,7 @@ export default function MedicalId() {
   useEffect(() => {
     (async () => {
       try {
-        const list = await base44.entities.MedicalID.list("-created_date", 1);
+        const list = await vitalClient.entities.MedicalID.list("-created_date", 1);
         if (list[0]) { setRec(list[0]); setForm({ ...list[0] }); }
       } catch {}
     })();
@@ -41,9 +41,9 @@ export default function MedicalId() {
     setSaving(true);
     try {
       if (rec) {
-        await base44.entities.MedicalID.update(rec.id, form);
+        await vitalClient.entities.MedicalID.update(rec.id, form);
       } else {
-        const created = await base44.entities.MedicalID.create(form);
+        const created = await vitalClient.entities.MedicalID.create(form);
         setRec(created);
       }
       toast({ title: "Medical ID saved" });
@@ -52,20 +52,23 @@ export default function MedicalId() {
     } finally { setSaving(false); }
   };
 
-  const qrData = encodeURIComponent(JSON.stringify({ n: form.full_name, b: form.blood_type, a: form.allergies, c: form.conditions, e: form.emergency_contact }));
-  const qr = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${qrData}`;
+  const [qr,setQr]=useState("");
+  async function generateQr(){
+    try{const {default:QRCode}=await import("qrcode");const payload=JSON.stringify({n:form.full_name,b:form.blood_type,a:form.allergies,c:form.conditions,e:form.emergency_contact});setQr(await QRCode.toDataURL(payload,{width:240}));}catch{toast({title:"QR could not be generated; shorten fields.",variant:"destructive"});}
+  }
+  useEffect(()=>setQr(""),[form]);
 
   return (
     <div className="px-4 py-4 space-y-5 max-w-2xl mx-auto">
       <header>
         <h1 className="text-2xl font-bold">Medical ID</h1>
-        <p className="text-sm text-white/55 mt-1">A first responder can scan this to see your critical info even when the phone is locked.</p>
+        <p className="text-sm text-white/55 mt-1">Generate a QR locally. Anyone who scans it can read its unencrypted contents; only share voluntarily. It is not a lock-screen integration or verified medical record.</p>
       </header>
 
       {rec && (
         <div className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-5 flex flex-col items-center gap-3">
           <div className="w-40 h-40 rounded-xl overflow-hidden bg-white p-2">
-            <img src={qr} alt="Medical ID QR" className="w-full h-full object-contain" />
+            {qr?<img src={qr} alt="Medical ID QR" className="w-full h-full object-contain" />:<button type="button" className="w-full h-full text-black text-xs" onClick={generateQr}>Generate private local QR</button>}
           </div>
           <p className="text-sm font-semibold">{form.full_name || "—"}</p>
           <div className="flex gap-2 text-xs">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ export default function BloodDonor() {
   const [form, setForm] = useState({ name: "", blood_type: "O+", city: "", phone: "", available: true });
 
   const load = async () => {
-    try { setDonors(await base44.entities.BloodDonor.list("-created_date", 100)); }
+    try { setDonors(await vitalClient.entities.BloodDonor.list("-created_date", 100)); }
     catch {} finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -26,15 +26,17 @@ export default function BloodDonor() {
     if (!form.name || !form.blood_type) return toast({ title: "Name and blood type required", variant: "destructive" });
     setAdding(true);
     try {
-      await base44.entities.BloodDonor.create(form);
+      await vitalClient.entities.BloodDonor.create(form);
       setForm({ name: "", blood_type: "O+", city: "", phone: "", available: true });
       await load();
-      toast({ title: "You're registered as a donor" });
+      toast({ title: "Private donor record saved" });
     } catch (err) { toast({ title: "Register failed", description: err.message, variant: "destructive" }); }
     finally { setAdding(false); }
   };
 
   return (
+    <>
+    <p className="mx-4 mt-3 text-xs text-white/60">Private records only. No public donor/responder matching or verified emergency dispatch is connected.</p>
     <div className="px-4 py-4 space-y-5 max-w-2xl mx-auto">
       <header>
         <h1 className="text-2xl font-bold">Blood Donor Network</h1>
@@ -95,5 +97,6 @@ export default function BloodDonor() {
          </div>}
       </section>
     </div>
+    </>
   );
 }

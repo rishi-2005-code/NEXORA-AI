@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HeartHandshake, Phone, Wallet, Activity, AlertTriangle, CheckCircle2, Plus } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import PullToRefresh from "@/components/PullToRefresh";
 
@@ -19,7 +19,7 @@ export default function Caregiving() {
   const [form, setForm] = useState({ ward_name: "", relation: "", phone: "", city: "", upi_id: "" });
 
   const load = async () => {
-    try { setLinks(await base44.entities.CareLink.list("-created_date")); }
+    try { setLinks(await vitalClient.entities.CareLink.list("-created_date")); }
     catch {} finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -27,7 +27,7 @@ export default function Caregiving() {
   const add = async () => {
     if (!form.ward_name) { toast({ title: "Name required", variant: "destructive" }); return; }
     try {
-      await base44.entities.CareLink.create({ ...form, medication_adherence: 0, last_vitals_checkin: new Date().toISOString().slice(0, 10), sos_triggered: false });
+      await vitalClient.entities.CareLink.create({ ...form, medication_adherence: 0, last_vitals_checkin: new Date().toISOString().slice(0, 10), sos_triggered: false });
       setForm({ ward_name: "", relation: "", phone: "", city: "", upi_id: "" });
       setAdding(false);
       load();
@@ -35,15 +35,15 @@ export default function Caregiving() {
   };
 
   const checkin = async (l) => {
-    await base44.entities.CareLink.update(l.id, { last_vitals_checkin: new Date().toISOString().slice(0, 10) });
+    await vitalClient.entities.CareLink.update(l.id, { last_vitals_checkin: new Date().toISOString().slice(0, 10) });
     load();
   };
   const resolveSos = async (l) => {
-    await base44.entities.CareLink.update(l.id, { sos_triggered: false });
+    await vitalClient.entities.CareLink.update(l.id, { sos_triggered: false });
     load();
   };
   const setAdherence = async (l, v) => {
-    await base44.entities.CareLink.update(l.id, { medication_adherence: v });
+    await vitalClient.entities.CareLink.update(l.id, { medication_adherence: v });
     load();
   };
 

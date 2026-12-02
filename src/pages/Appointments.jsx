@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Calendar, Video, CheckCircle2 } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import PullToRefresh from "@/components/PullToRefresh";
 
 export default function Appointments() {
   const navigate = useNavigate();
   const [appts, setAppts] = useState([]);
 
-  const load = async () => { try { setAppts(await base44.entities.Appointment.list("-created_date", 30)); } catch {} };
+  const load = async () => { try { setAppts(await vitalClient.entities.Appointment.list("-created_date", 30)); } catch {} };
   useEffect(() => { load(); }, []);
 
   return (

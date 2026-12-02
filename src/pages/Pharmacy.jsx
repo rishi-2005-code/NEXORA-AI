@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Search, Upload, Plus, Package } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Image } from "@/components/ui/image";
 import PullToRefresh from "@/components/PullToRefresh";
@@ -16,14 +16,14 @@ export default function Pharmacy() {
   const [rx, setRx] = useState(null);
   const [orders, setOrders] = useState([]);
 
-  const load = async () => { try { setOrders(await base44.entities.Order.list("-created_date", 20)); } catch {} };
+  const load = async () => { try { setOrders(await vitalClient.entities.Order.list("-created_date", 20)); } catch {} };
   useEffect(() => { load(); }, []);
 
   const place = async () => {
     if (!medicine) { toast({ title: "Enter a medicine", variant: "destructive" }); return; }
     try {
-      await base44.entities.Order.create({ subject, medicine, quantity: qty, address, prescription_url: rx, status: "placed" });
-      toast({ title: "Order placed" });
+      await vitalClient.entities.Order.create({ subject, medicine, quantity: qty, address, prescription_url: rx, status: "draft" });
+      toast({ title: "Private request draft saved" });
       setMedicine(""); setQty(1); setAddress(""); setRx(null);
       load();
     } catch (e) { toast({ title: "Failed", description: e.message, variant: "destructive" }); }
@@ -31,7 +31,7 @@ export default function Pharmacy() {
 
   const onRx = (e) => {
     const f = e.target.files?.[0]; if (!f) return;
-    base44.integrations.Core.UploadFile({ file: f }).then(({ file_url }) => setRx(file_url)).catch(() => toast({ title: "Upload failed", variant: "destructive" }));
+    vitalClient.integrations.Core.UploadFile({ file: f }).then(({ file_url }) => setRx(file_url)).catch(() => toast({ title: "Upload failed", variant: "destructive" }));
   };
 
   return (
@@ -39,7 +39,7 @@ export default function Pharmacy() {
       <div className="px-4 pt-4 space-y-5">
         <div>
           <h2 className="text-2xl font-bold">Pharmacy</h2>
-          <p className="text-white/50 text-sm">Order medicines, delivered home</p>
+          <p className="text-white/50 text-sm">Save private medicine request drafts; no pharmacy or delivery integration is connected.</p>
         </div>
 
         <div className="flex bg-neutral-900 rounded-full p-1 w-44 select-none">
@@ -76,7 +76,7 @@ export default function Pharmacy() {
             <label className="text-xs text-white/50 select-none">Prescription</label>
             <label className="mt-1 flex flex-col items-center justify-center gap-1 border-2 border-dashed border-neutral-700 rounded-xl py-6 cursor-pointer active:scale-95 transition">
               <Upload className="w-5 h-5 text-white/50" />
-              <span className="text-xs text-white/50">{rx ? "Rx uploaded ✓" : "Upload Rx"}</span>
+              <span className="text-xs text-white/50">{rx ? "Rx stored privately ✓" : "Upload Rx"}</span>
               <input type="file" accept="image/*" className="hidden" onChange={onRx} />
             </label>
           </div>
@@ -87,11 +87,11 @@ export default function Pharmacy() {
         </div>
 
         <button onClick={place} className="w-full bg-white text-black font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-95 transition">
-          <Plus className="w-5 h-5" /> Place order
+          <Plus className="w-5 h-5" /> Save request draft
         </button>
 
         <div>
-          <h3 className="font-semibold mb-2">Your orders</h3>
+          <h3 className="font-semibold mb-2">Your request drafts</h3>
           {orders.length ? (
             <div className="space-y-2">
               {orders.map((o) => (
@@ -105,7 +105,7 @@ export default function Pharmacy() {
               ))}
             </div>
           ) : (
-            <p className="text-center text-white/40 text-sm py-8">No orders yet.</p>
+            <p className="text-center text-white/40 text-sm py-8">No drafts yet.</p>
           )}
         </div>
       </div>

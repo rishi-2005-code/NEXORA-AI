@@ -1,28 +1,28 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MapPin, Siren, MessageCircle, Activity } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import PullToRefresh from "@/components/PullToRefresh";
 import { Image } from "@/components/ui/image";
 import VitalHistoryChart from "@/components/VitalHistoryChart";
 
-const HERO_AVATAR = "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/01cf17905_generated_image.png";
+const HERO_AVATAR = "/art/service-1.svg";
 
 const services = [
-  { label: "AI Consult", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/999cf611f_generated_image.png", to: "/consult" },
-  { label: "Pet Vet AI", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/0a323f215_generated_image.png", to: "/consult?subject=pet" },
-  { label: "Appointments", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/1a2b75ef5_generated_image.png", to: "/appointments" },
-  { label: "Video consult", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/53a30ab81_generated_image.png", to: "/appointments?type=video" },
-  { label: "Pharmacy", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/e0b05f996_generated_image.png", to: "/pharmacy" },
-  { label: "Snakebite", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/f6a095a09_generated_image.png", to: "/snakebite" },
-  { label: "Caregiving", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/8f63dd1c4_generated_image.png", to: "/caregiving" },
-  { label: "AYUSH", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/6c0bd4b4f_generated_image.png", to: "/ayush" },
-  { label: "Smartwatch", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/6975ab335_generated_image.png", to: "/watch" },
-  { label: "Household", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/65ba70879_generated_image.png", to: "/household" },
-  { label: "Medical ID", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/6ab5a6772_generated_image.png", to: "/medical-id" },
-  { label: "Blood donor", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/802d58cf5_generated_image.png", to: "/blood" },
-  { label: "Responders", img: "https://media.base44.com/images/public/6a93397b4b5acaa69bef71a9/35c97c03c_generated_image.png", to: "/responders" },
+  { label: "AI Consult", img: "/art/service-3.svg", to: "/consult" },
+  { label: "Pet Vet AI", img: "/art/service-4.svg", to: "/consult?subject=pet" },
+  { label: "Appointments", img: "/art/service-5.svg", to: "/appointments" },
+  { label: "Video consult", img: "/art/service-6.svg", to: "/appointments?type=video" },
+  { label: "Pharmacy", img: "/art/service-7.svg", to: "/pharmacy" },
+  { label: "Snakebite", img: "/art/service-8.svg", to: "/snakebite" },
+  { label: "Caregiving", img: "/art/service-9.svg", to: "/caregiving" },
+  { label: "AYUSH", img: "/art/service-10.svg", to: "/ayush" },
+  { label: "Smartwatch", img: "/art/service-11.svg", to: "/watch" },
+  { label: "Household", img: "/art/service-12.svg", to: "/household" },
+  { label: "Medical ID", img: "/art/service-13.svg", to: "/medical-id" },
+  { label: "Blood donor", img: "/art/service-14.svg", to: "/blood" },
+  { label: "Responders", img: "/art/service-15.svg", to: "/responders" },
 ];
 
 export default function Home() {
@@ -35,7 +35,7 @@ export default function Home() {
 
   const loadVitals = async () => {
     try {
-      const v = await base44.entities.Vital.list("-created_date", 24);
+      const v = await vitalClient.entities.Vital.list("-created_date", 24);
       setVitals(v);
     } catch {}
   };
@@ -53,7 +53,7 @@ export default function Home() {
         setCoords({ latitude, longitude });
         const q = encodeURIComponent("hospital clinic emergency near me");
         setHospitals([
-          { name: "Nearest Hospital", url: `https://www.google.com/maps/search/?api=1&query=${q}&query=${latitude},${longitude}` },
+          { name: "Nearest Hospital", url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('hospital clinic emergency near '+latitude+','+longitude)}` },
           { name: "Private Ambulance", url: `https://www.google.com/maps/search/?api=1&query=private+ambulance+${latitude},${longitude}` },
           { name: "24x7 Clinic", url: `https://www.google.com/maps/search/?api=1&query=24x7+clinic+${latitude},${longitude}` },
         ]);
@@ -100,7 +100,7 @@ export default function Home() {
             </div>
             <a href="tel:102" className="block w-full text-center bg-[#ef4444] text-white font-bold py-3 rounded-xl active:scale-95 transition">Call Ambulance · 102</a>
             {coords ? (
-              <p className="text-xs text-white/60">Live location: {coords.latitude.toFixed(4)}, {coords.longitude.toFixed(4)} — shared with nearby hospitals.</p>
+              <p className="text-xs text-white/60">Live location: {coords.latitude.toFixed(4)}, {coords.longitude.toFixed(4)} — not automatically shared.</p>
             ) : (
               <p className="text-xs text-white/60 animate-pulse">Detecting your live location…</p>
             )}

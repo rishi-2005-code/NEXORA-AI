@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck, HeartPulse, Activity, Footprints, PersonStanding, Plus } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { vitalClient } from "@/api/vitalClient";
 import { useToast } from "@/components/ui/use-toast";
 import PullToRefresh from "@/components/PullToRefresh";
 import VitalHistoryChart from "@/components/VitalHistoryChart";
@@ -26,7 +26,7 @@ export default function Watch() {
 
   const loadVitals = async () => {
     try {
-      const list = await base44.entities.Vital.filter({ subject }, "-created_date", 30);
+      const list = await vitalClient.entities.Vital.filter({ subject }, "-created_date", 30);
       setVitals(list);
     } catch {} finally { setLoading(false); }
   };
@@ -35,7 +35,7 @@ export default function Watch() {
   const logVital = async (type, value) => {
     if (!value) return;
     try {
-      await base44.entities.Vital.create({ subject, type, value: Number(value), source: "manual" });
+      await vitalClient.entities.Vital.create({ subject, type, value: Number(value), source: "manual" });
       await loadVitals();
       toast({ title: `${type.replace("_", " ")} saved` });
     } catch (e) { toast({ title: "Save failed", variant: "destructive" }); }
@@ -43,7 +43,7 @@ export default function Watch() {
 
   const logFall = async () => {
     try {
-      await base44.entities.Vital.create({ subject, type: "fall", value: 1, source: "manual" });
+      await vitalClient.entities.Vital.create({ subject, type: "fall", value: 1, source: "manual" });
       await loadVitals();
       toast({ title: "Fall event logged", variant: "destructive" });
     } catch (e) { toast({ title: "Save failed", variant: "destructive" }); }
