@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { BleClient } from '@capacitor-community/bluetooth-le';
+import { decodeHeartRate } from '@/lib/mobileRuntime.mjs';
 
 const SERVICE = '0000180d-0000-1000-8000-00805f9b34fb';
 const MEASUREMENT = '00002a37-0000-1000-8000-00805f9b34fb';
@@ -11,6 +12,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
   const [heartRate, setHeartRate] = useState(null);
   const [message, setMessage] = useState('');
   const active = useRef(null);
+  const lastReading = useRef(0);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -21,6 +23,16 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
       active.current = null;
       if (id) BleClient.disconnect(id).catch(() => {});
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (lastReading.current && Date.now() - lastReading.current > 15000) {
+        lastReading.current = 0;
+        setHeartRate(null);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
   }, []);
 
   async function connect() {
@@ -55,10 +67,10 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
       });
       if (!mounted.current || active.current !== id) throw new Error('Device disconnected.');
       await BleClient.startNotifications(id, SERVICE, MEASUREMENT, value => {
-        if (!mounted.current || active.current !== id || value.byteLength < 2) return;
-        const wide = (value.getUint8(0) & 1) !== 0;
-        if (wide && value.byteLength < 3) return;
-        setHeartRate(wide ? value.getUint16(1, true) : value.getUint8(1));
+        if (!mounted.current || active.current !== id) return;
+        const bpm = decodeHeartRate(value);
+        lastReading.current = bpm === null ? 0 : Date.now();
+        setHeartRate(bpm);
       });
       if (!mounted.current || active.current !== id) throw new Error('Device disconnected.');
       setDevice(chosen);
@@ -107,7 +119,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
       {device && <p className="text-xl font-semibold">{heartRate === null ? 'Awaiting reading' : `${heartRate} bpm`}</p>}
       {device && onSaveReading && (
         <button type="button" disabled={busy || saving || !Number.isFinite(heartRate) || heartRate <= 0}
-          onClick={() => onSaveReading(heartRate)}
+          onClick={() => { if (lastReading.current && Date.now() - lastReading.current <= 15000) onSaveReading(heartRate); }}
           className="rounded-full bg-[#418E66] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {saving ? 'Saving…' : 'Save displayed reading'}
         </button>

@@ -22,7 +22,7 @@ export class MfaError extends Error {
 
 function authPath(suffix) {
   if (!/^[a-f0-9]{24}$/i.test(appParams.appId)) throw new Error('Invalid app ID');
-  return `/api/apps/${appParams.appId}/auth/${suffix}`;
+  return `${appParams.nativeOrigin}/api/apps/${appParams.appId}/auth/${suffix}`;
 }
 
 async function request(suffix, { method = 'POST', body, token, headers } = {}) {

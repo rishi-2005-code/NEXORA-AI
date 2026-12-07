@@ -63,12 +63,7 @@ jobs:
           if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
             throw new Error('Use the published HTTPS app origin, with no path or token.');
           }
-          if (!process.env.VITE_BASE44_APP_ID.trim()) throw new Error('Base44 app ID is required.');
-          const path = 'src/api/base44Client.js';
-          const code = fs.readFileSync(path, 'utf8');
-          const updated = code.replace(/serverUrl\s*:\s*(['"])\1/, 'serverUrl: appBaseUrl');
-          if (updated === code) throw new Error('Base44 client changed; review serverUrl before building.');
-          fs.writeFileSync(path, updated);
+          if (!/^[a-f0-9]{24}$/i.test(process.env.VITE_BASE44_APP_ID || '')) throw new Error('Base44 app ID is required.');
           fs.writeFileSync('capacitor.config.json', JSON.stringify({
             appId: 'com.nexora.ai',
             appName: 'NEXORA AI',
@@ -77,6 +72,7 @@ jobs:
           JS
       - name: Build React and generate Android project
         run: |
+          npm test
           npm run build
           test -f dist/index.html
           npx cap add android

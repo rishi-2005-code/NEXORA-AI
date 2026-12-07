@@ -1,0 +1,23 @@
+// Native WebViews must use the configured backend, not the bundled localhost.
+export function validateNativeConfig(origin, appId) {
+  const url = new URL(origin);
+  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash)
+    throw new Error('Native backend must be an HTTPS origin');
+  if (!/^[a-f0-9]{24}$/i.test(appId || '')) throw new Error('Invalid native app ID');
+  return { origin: url.origin, appId };
+}
+export function apiEndpoint(path, nativeOrigin = '') {
+  if (typeof path !== 'string' || !path.startsWith('/api/') || path.includes('\\') || /[\u0000-\u0020]/.test(path))
+    throw new Error('Invalid API path');
+  return nativeOrigin + path;
+}
+export function decodeHeartRate(value) {
+  if (!(value instanceof DataView) || value.byteLength < 2) return null;
+  const flags = value.getUint8(0);
+  const wide = (flags & 1) !== 0;
+  if (wide && value.byteLength < 3) return null;
+  // Bluetooth SIG contact supported (bit 2) but no contact detected (bit 1).
+  if ((flags & 4) && !(flags & 2)) return null;
+  const bpm = wide ? value.getUint16(1, true) : value.getUint8(1);
+  return bpm > 0 && bpm <= 300 ? bpm : null;
+}
