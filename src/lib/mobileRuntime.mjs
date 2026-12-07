@@ -18,6 +18,16 @@ export function decodeHeartRate(value) {
   if (wide && value.byteLength < 3) return null;
   // Bluetooth SIG contact supported (bit 2) but no contact detected (bit 1).
   if ((flags & 4) && !(flags & 2)) return null;
+  let offset = wide ? 3 : 2;
+  // Energy Expended is an optional uint16, followed by zero or more RR
+  // intervals (uint16 each). Reject truncated notifications instead of
+  // displaying a plausible reading from a malformed packet.
+  if (flags & 8) offset += 2;
+  if (value.byteLength < offset) return null;
+  const remaining = value.byteLength - offset;
+  if (flags & 16) {
+    if (remaining < 2 || remaining % 2 !== 0) return null;
+  } else if (remaining !== 0) return null;
   const bpm = wide ? value.getUint16(1, true) : value.getUint8(1);
   return bpm > 0 && bpm <= 300 ? bpm : null;
 }

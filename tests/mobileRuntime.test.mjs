@@ -18,3 +18,10 @@ test('BLE heart rate validates payload length, flags and value',()=>{
   for(const v of [data(1,80),data(4,80),data(0,0),data(1,255,255),null])
     assert.equal(decodeHeartRate(v),null);
 });
+test('BLE optional energy and RR intervals must be complete',()=>{
+  assert.equal(decodeHeartRate(data(8,75,0,0)),75);
+  assert.equal(decodeHeartRate(data(16,75,0,4,0,4)),75);
+  assert.equal(decodeHeartRate(data(24,75,0,0,0,4)),75);
+  for(const v of [data(8,75),data(8,75,0),data(16,75),data(16,75,0),data(0,75,0)])
+    assert.equal(decodeHeartRate(v),null);
+});
