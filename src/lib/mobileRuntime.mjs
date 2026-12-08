@@ -31,3 +31,12 @@ export function decodeHeartRate(value) {
   const bpm = wide ? value.getUint16(1, true) : value.getUint8(1);
   return bpm > 0 && bpm <= 300 ? bpm : null;
 }
+
+export function isFreshHeartRate(reading, displayedBpm, deviceId, now) {
+  if (!reading || !deviceId || reading.deviceId !== deviceId || reading.bpm !== displayedBpm)
+    return false;
+  if (!Number.isFinite(displayedBpm) || displayedBpm <= 0 || displayedBpm > 300 ||
+      !Number.isFinite(reading.at) || !Number.isFinite(now)) return false;
+  const age = now - reading.at;
+  return age >= 0 && age <= 15000;
+}

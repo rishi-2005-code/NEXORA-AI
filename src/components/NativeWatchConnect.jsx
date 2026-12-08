@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { BleClient } from '@capacitor-community/bluetooth-le';
-import { decodeHeartRate } from '@/lib/mobileRuntime.mjs';
+import { decodeHeartRate, isFreshHeartRate } from '@/lib/mobileRuntime.mjs';
 
 const SERVICE = '0000180d-0000-1000-8000-00805f9b34fb';
 const MEASUREMENT = '00002a37-0000-1000-8000-00805f9b34fb';
@@ -12,7 +12,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
   const [heartRate, setHeartRate] = useState(null);
   const [message, setMessage] = useState('');
   const active = useRef(null);
-  const lastReading = useRef(0);
+  const lastReading = useRef(null);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -21,14 +21,15 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
       mounted.current = false;
       const id = active.current;
       active.current = null;
+      lastReading.current = null;
       if (id) BleClient.disconnect(id).catch(() => {});
     };
   }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (lastReading.current && Date.now() - lastReading.current > 15000) {
-        lastReading.current = 0;
+      if (lastReading.current && !isFreshHeartRate(lastReading.current, lastReading.current.bpm, active.current, performance.now())) {
+        lastReading.current = null;
         setHeartRate(null);
       }
     }, 1000);
@@ -42,6 +43,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
     }
     if (busy || active.current) return;
     setBusy(true);
+    lastReading.current = null;
     setHeartRate(null);
     setMessage('');
     let id;
@@ -58,6 +60,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
       await BleClient.connect(id, () => {
         if (active.current === id) {
           active.current = null;
+          lastReading.current = null;
           if (mounted.current) {
             setDevice(null);
             setHeartRate(null);
@@ -69,7 +72,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
       await BleClient.startNotifications(id, SERVICE, MEASUREMENT, value => {
         if (!mounted.current || active.current !== id) return;
         const bpm = decodeHeartRate(value);
-        lastReading.current = bpm === null ? 0 : Date.now();
+        lastReading.current = bpm === null ? null : { bpm, deviceId: id, at: performance.now() };
         setHeartRate(bpm);
       });
       if (!mounted.current || active.current !== id) throw new Error('Device disconnected.');
@@ -80,6 +83,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
         if (active.current === id) active.current = null;
         await BleClient.disconnect(id).catch(() => {});
       }
+      lastReading.current = null;
       if (mounted.current) {
         setDevice(null);
         setHeartRate(null);
@@ -97,6 +101,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
     try {
       await BleClient.disconnect(id);
       active.current = null;
+      lastReading.current = null;
       setDevice(null);
       setHeartRate(null);
       setMessage('Device disconnected.');
@@ -119,7 +124,7 @@ export default function NativeWatchConnect({ onSaveReading, saving = false }) {
       {device && <p className="text-xl font-semibold">{heartRate === null ? 'Awaiting reading' : `${heartRate} bpm`}</p>}
       {device && onSaveReading && (
         <button type="button" disabled={busy || saving || !Number.isFinite(heartRate) || heartRate <= 0}
-          onClick={() => { if (lastReading.current && Date.now() - lastReading.current <= 15000) onSaveReading(heartRate); }}
+          onClick={() => { if (isFreshHeartRate(lastReading.current, heartRate, active.current, performance.now())) onSaveReading(heartRate); }}
           className="rounded-full bg-[#418E66] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {saving ? 'Saving…' : 'Save displayed reading'}
         </button>
