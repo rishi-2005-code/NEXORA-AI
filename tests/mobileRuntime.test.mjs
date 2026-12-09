@@ -32,3 +32,11 @@ test('only the current displayed reading from the active device can be saved',()
   for(const [reading,bpm,id,time] of [[r,75,'watch-a',16001],[r,75,'watch-a',999],[r,74,'watch-a',1000],[r,75,'watch-b',1000],[r,75,null,1000],[null,75,'watch-a',1000],[r,75,'watch-a',NaN]])
     assert.equal(isFreshHeartRate(reading,bpm,id,time),false);
 });
+
+test('reserved heart rate flags and fractional stored values are rejected',()=>{
+  for(const flags of [32,64,128,224])
+    assert.equal(decodeHeartRate(data(flags,75)),null);
+  const r={bpm:75.5,deviceId:'watch',at:100};
+  assert.equal(isFreshHeartRate(r,75.5,'watch',100),false);
+  assert.equal(decodeHeartRate(data(6,75)),75);
+});

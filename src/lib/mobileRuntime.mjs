@@ -14,6 +14,8 @@ export function apiEndpoint(path, nativeOrigin = '') {
 export function decodeHeartRate(value) {
   if (!(value instanceof DataView) || value.byteLength < 2) return null;
   const flags = value.getUint8(0);
+  // Reserved bits must be zero for the standard Heart Rate Measurement format.
+  if (flags & 0xe0) return null;
   const wide = (flags & 1) !== 0;
   if (wide && value.byteLength < 3) return null;
   // Bluetooth SIG contact supported (bit 2) but no contact detected (bit 1).
@@ -35,7 +37,7 @@ export function decodeHeartRate(value) {
 export function isFreshHeartRate(reading, displayedBpm, deviceId, now) {
   if (!reading || !deviceId || reading.deviceId !== deviceId || reading.bpm !== displayedBpm)
     return false;
-  if (!Number.isFinite(displayedBpm) || displayedBpm <= 0 || displayedBpm > 300 ||
+  if (!Number.isInteger(displayedBpm) || displayedBpm <= 0 || displayedBpm > 300 ||
       !Number.isFinite(reading.at) || !Number.isFinite(now)) return false;
   const age = now - reading.at;
   return age >= 0 && age <= 15000;
