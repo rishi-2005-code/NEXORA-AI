@@ -22,3 +22,9 @@ Implemented: local staff sign-in, scrypt credentials, expiring opaque cookie ses
 - Replace SQLite with PostgreSQL and migrations, tested row-level policies, unique constraints and managed encryption before live use. Keep transactional behavior.
 - Complete partner integrations, evidence and model validation, secure key management, backups, retention, monitoring, threat review and real mobile tests before use with real patient data.
 - Never connect the demo to operational emergency services.
+
+## Additional independent integration previews
+
+- Device ingestion: provision an Ed25519 public key in the administrator workspace, keep the private key on the simulated sender. POST the exact JSON body to /api/device/readings with x-nexora-timestamp (Unix seconds) and x-nexora-signature (hex Ed25519 signature of timestamp + "." + raw UTF-8 body). Body fields: deviceId, eventId, observedAt and readings array of type/value/unit. Requires recorded remote_monitoring consent. Events are idempotent per device; batches are atomic. Disable keys in the workspace. Do not connect clinical devices; transport security, durable key provisioning and physical validation are not supplied.
+- FHIR preview: record data_exchange consent, choose a synthetic human patient and request a collection Bundle. Uses a limited illustrative Observation mapping, not validated FHIR conformance or ABDM. Review terminology mappings, especially glucose specimen/method, before real use.
+- Operational knowledge search: works entirely offline using fixed engineering procedure records, abstains if no matching evidence, and displays only sourced records. Optionally set NEXORA_OLLAMA_MODEL to an installed local Ollama model; the optional provider can reorder existing records only and never receives the user query. Invalid provider output falls back to the local order. No medical RAG or clinical AI validation is claimed.

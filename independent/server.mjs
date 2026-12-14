@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { openStore, requireThat, HttpError } from './core.mjs';
+import { searchKnowledge } from './knowledge.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={}){
@@ -9,15 +10,18 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
   const token=req=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('nexora_session='))?.slice(15);
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
-  const parse=async req=>{
+  const readJsonBody=async req=>{
     requireThat(req.headers['content-type']?.split(';')[0]==='application/json',415,'JSON required');
     let size=0;const chunks=[];for await(const part of req){size+=part.length;requireThat(size<=32768,413,'Request too large');chunks.push(part);}
-    let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new HttpError(400,'Invalid JSON');}
+    return Buffer.concat(chunks).toString('utf8');
+  };
+  const parse=async req=>{
+    let b;try{b=JSON.parse(await readJsonBody(req));}catch(e){if(e instanceof HttpError)throw e;throw new HttpError(400,'Invalid JSON');}
     requireThat(b&&typeof b==='object'&&!Array.isArray(b),400,'JSON object required');return b;
   };
   const actions={
     '/api/patients':'addPatient','/api/beds':'addBed','/api/admissions':'admit','/api/discharge':'discharge',
-    '/api/consent':'setConsent','/api/vitals':'addVital','/api/incidents':'addIncident','/api/incidents/advance':'advanceIncident','/api/inventory':'saveStock'
+    '/api/consent':'setConsent','/api/vitals':'addVital','/api/incidents':'addIncident','/api/incidents/advance':'advanceIncident','/api/inventory':'saveStock','/api/devices':'registerDevice','/api/devices/disable':'disableDevice','/api/fhir/export':'exportFhir'
   };
   return createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
@@ -30,6 +34,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={
         res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
       }
       if(req.method==='GET'&&path==='/healthz'){store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:'independent-demo'});}
+      if(req.method==='POST'&&path==='/api/device/readings')return send(res,200,store.ingestDevice(await readJsonBody(req),req.headers['x-nexora-timestamp'],req.headers['x-nexora-signature']));
       if(req.method==='POST')requireThat(req.headers.origin===origin,403,'Origin rejected');
       if(req.method==='POST'&&path==='/api/login'){
         const ip=req.socket.remoteAddress||'unknown', time=Date.now();
@@ -44,6 +49,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={
       if(req.method==='GET'&&path==='/api/me')return send(res,200,actor);
       if(req.method==='GET'&&path==='/api/workspace')return send(res,200,store.snapshot(actor));
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
+      if(req.method==='POST'&&path==='/api/knowledge'){const b=await parse(req);requireThat(typeof b.query==='string'&&b.query.length<=200,400,'Invalid query');return send(res,200,await searchKnowledge(b.query,{model:process.env.NEXORA_OLLAMA_MODEL||''}));}
       if(req.method==='POST'&&Object.hasOwn(actions,path))return send(res,200,store[actions[path]](actor,await parse(req)));
       return send(res,404,{error:'Not implemented'});
     }catch(e){

@@ -5,14 +5,14 @@ This document maps the requested industrial review to the new independent previe
 | Workstream | Current delivery | Remaining acceptance work |
 |---|---|---|
 | 1. Critical foundations | Independent local API, sessions, atomic bed allocation | PostgreSQL, full React parity, independent identity/MFA, security and clinical audit |
-| 2. AI | No unvalidated diagnosis in new mode | Curated RAG, independent model adapters, evaluation, abstention, clinician-reviewed scribe, research-only digital twins |
+| 2. AI | Offline operational evidence retrieval, optional loopback Ollama ordering and fallback; no diagnosis | Curated RAG, independent model adapters, evaluation, abstention, clinician-reviewed scribe, research-only digital twins |
 | 3. Hospital automation | Bed occupancy and deterministic inventory estimates | Staff scheduling, queues, ICU capacity, equipment maintenance, billing and claims migration |
-| 4. IoT | Manual observations, consent and unit normalization | Signed per-device ingestion, native HealthKit/Health Connect, hardware validation and telemetry |
+| 4. IoT | Manual observations, consent, unit normalization and Ed25519 signed demo ingestion | Production device provisioning, native HealthKit/Health Connect, hardware validation and telemetry |
 | 5. Emergency | Recorded/acknowledged/closed drill workflow | Verified delivery, cancellation, dispatch partner contracts and real-world safety validation |
 | 6. One Health | Separate human/pet records and environmental incident category | Linked exposure timelines, vetted environmental feeds, veterinary and epidemiology validation |
 | 7. Cybersecurity | scrypt, opaque sessions, origin enforcement, tenant/role checks and audit hashes | KMS, external immutable audit anchor, penetration test, SIEM, SSO, deletion/retention and recovery |
 | 8. Base44 independence | Standalone HTTP service and browser workspace with zero Base44 runtime calls | Migrate every React route, data, authentication and partner integration; remove SDK/plugin only after parity |
-| 9. Interoperability | Existing legacy FHIR/PACS unchanged | Independent FHIR validation, HL7 v2, DICOM, terminology, ABDM/NHCX sandbox and partner approval |
+| 9. Interoperability | Consent-gated illustrative FHIR export; legacy FHIR/PACS unchanged | Independent FHIR validation, HL7 v2, DICOM, terminology, ABDM/NHCX sandbox and partner approval |
 | 10. Business | Organization scoping and workplace incident demo | Tenant provisioning, subscriptions, cost controls, role-sensitive occupational health, service agreements |
 | 11. Repository quality | Independent tests, CI workflow, Dockerfile, migration docs | Lockfile for legacy npm, dependency scanning, SBOM, release signing, approved license, E2E tests |
 | 12. Acceptance targets | Executable tests for several core invariants | Measure latency, load, restoration and uptime; clinical sensitivity and false-alarm targets with domain experts |

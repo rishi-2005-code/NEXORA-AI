@@ -38,6 +38,10 @@ NEXORA AI (LifeLine Dynamics) is a health companion app that brings AI-assisted 
 
 ---
 
+## Independent backend (enterprise migration preview)
+
+The new [independent workspace](independent/README.md) runs on Node 22 and SQLite without Base44, its SDK, or AI credits. It supports synthetic hospital operations, consent, signed device events, FHIR export and offline operational knowledge retrieval. Existing React features still use Base44 until migration parity is achieved. See [the 13-workstream migration plan](docs/independent-migration.md).
+
 ## Getting Started
 
 ### Prerequisites

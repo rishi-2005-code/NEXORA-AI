@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHash, createPublicKey, verify } from 'node:crypto';
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -47,6 +47,8 @@ export function openStore(path = ':memory:') {
     CREATE TABLE IF NOT EXISTS vitals(id TEXT PRIMARY KEY, org TEXT NOT NULL, patient_id TEXT NOT NULL, type TEXT NOT NULL, value REAL NOT NULL, unit TEXT NOT NULL, observed_at TEXT NOT NULL, source TEXT NOT NULL, FOREIGN KEY(org,patient_id) REFERENCES patients(org,id));
     CREATE TABLE IF NOT EXISTS incidents(id TEXT PRIMARY KEY, org TEXT NOT NULL, category TEXT NOT NULL, label TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, changed_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS inventory(id TEXT PRIMARY KEY, org TEXT NOT NULL, sku TEXT NOT NULL, quantity REAL NOT NULL, daily_use REAL NOT NULL, lead_days REAL NOT NULL, UNIQUE(org,sku));
+    CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, org TEXT NOT NULL, patient_id TEXT NOT NULL, public_key TEXT NOT NULL, enabled INTEGER NOT NULL, FOREIGN KEY(org,patient_id) REFERENCES patients(org,id));
+    CREATE TABLE IF NOT EXISTS device_events(device_id TEXT NOT NULL REFERENCES devices(id), event_id TEXT NOT NULL, received_at TEXT NOT NULL, PRIMARY KEY(device_id,event_id));
     CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT, org TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, at TEXT NOT NULL, previous TEXT NOT NULL, hash TEXT NOT NULL);
   `);
   const get = (sql,...args)=>db.prepare(sql).get(...args);
@@ -126,6 +128,47 @@ export function openStore(path = ':memory:') {
     run('INSERT INTO inventory VALUES(?,?,?,?,?,?) ON CONFLICT(org,sku) DO UPDATE SET quantity=excluded.quantity,daily_use=excluded.daily_use,lead_days=excluded.lead_days',id,a.org,sku,b.quantity,b.dailyUse,b.leadDays);
     audit(a,'inventory.plan',id);return {id,...forecast};
   });
+  const registerDevice=(a,b)=>atomic(()=>{
+    allowed(a,['admin']);patient(a,b.patientId);
+    let key;try{key=createPublicKey(clean(b.publicKey,4096));}catch{throw new HttpError(400,'Invalid public key');}
+    requireThat(key.asymmetricKeyType==='ed25519',400,'Ed25519 public key required');
+    const id=randomUUID();run('INSERT INTO devices VALUES(?,?,?,?,1)',id,a.org,b.patientId,key.export({type:'spki',format:'pem'}));audit(a,'device.register',id);return {id};
+  });
+  const disableDevice=(a,b)=>atomic(()=>{
+    allowed(a,['admin']);const n=run('UPDATE devices SET enabled=0 WHERE org=? AND id=? AND enabled=1',a.org,b.id);requireThat(n.changes===1,404,'Active device not found');audit(a,'device.disable',b.id);return {ok:true};
+  });
+  const ingestDevice=(raw,timestamp,signature)=>atomic(()=>{
+    requireThat(typeof raw==='string' && Buffer.byteLength(raw)<=32768 && typeof timestamp==='string' && /^\d{10}$/.test(timestamp) && Math.abs(Date.now()-Number(timestamp)*1000)<=300000,401,'Invalid or stale signed request');
+    requireThat(typeof signature==='string' && /^[a-fA-F0-9]{128}$/.test(signature),401,'Invalid device signature');
+    let b;try{b=JSON.parse(raw);}catch{throw new HttpError(400,'Invalid JSON');}
+    requireThat(b&&typeof b==='object'&&!Array.isArray(b),400,'Invalid device event');
+    const deviceId=clean(b.deviceId,100), eventId=clean(b.eventId,180);
+    const d=get('SELECT * FROM devices WHERE id=? AND enabled=1',deviceId);
+    requireThat(d&&verify(null,Buffer.from(timestamp+'.'+raw),createPublicKey(d.public_key),Buffer.from(signature,'hex')),401,'Invalid device signature');
+    requireThat(get('SELECT active FROM consent WHERE org=? AND patient_id=? AND purpose=?',d.org,d.patient_id,'remote_monitoring')?.active===1,403,'Recorded monitoring consent required');
+    if(get('SELECT 1 FROM device_events WHERE device_id=? AND event_id=?',d.id,eventId))return {accepted:0,duplicate:true};
+    const observed=Date.parse(b.observedAt);
+    requireThat(Number.isFinite(observed)&&observed<=Date.now()+300000&&observed>=Date.now()-7*86400000,400,'Invalid observation timestamp');
+    requireThat(Array.isArray(b.readings)&&b.readings.length>0&&b.readings.length<=20,400,'Invalid reading batch');
+    const values=b.readings.map(v=>normalizeVital(v?.type,v?.value,v?.unit));
+    requireThat(new Set(values.map(v=>v.type)).size===values.length,400,'Duplicate reading types');
+    run('INSERT INTO device_events VALUES(?,?,?)',d.id,eventId,now());
+    for(const v of values)run('INSERT INTO vitals VALUES(?,?,?,?,?,?,?,?)',randomUUID(),d.org,d.patient_id,v.type,v.value,v.unit,new Date(observed).toISOString(),'signed_demo');
+    audit({org:d.org,id:'device:'+d.id},'device.ingest',eventId);
+    return {accepted:values.length,duplicate:false};
+  });
+  const exportFhir=(a,b)=>atomic(()=>{
+    allowed(a,['admin','clinician']);const p=patient(a,b.patientId);
+    requireThat(p.subject==='human',400,'Human FHIR preview only');
+    requireThat(get('SELECT active FROM consent WHERE org=? AND patient_id=? AND purpose=?',a.org,p.id,'data_exchange')?.active===1,403,'Recorded data exchange consent required');
+    const codes={heart_rate:'8867-4',spo2:'2708-6',glucose:'2339-0',temperature:'8310-5',blood_pressure_systolic:'8480-6',blood_pressure_diastolic:'8462-4'};
+    const units={bpm:'/min','%':'%', 'mg/dL':'mg/dL', C:'Cel', mmHg:'mm[Hg]'};
+    const entries=[{resource:{resourceType:'Patient',id:p.id,name:[{text:p.alias}]}}];
+    const rows=all('SELECT * FROM vitals WHERE org=? AND patient_id=? ORDER BY observed_at DESC LIMIT 1001',a.org,p.id);
+    requireThat(rows.length<=1000,409,'Export exceeds preview limit; use a paginated migration');
+    for(const v of rows)entries.push({resource:{resourceType:'Observation',id:v.id,status:'preliminary',code:{coding:[{system:'http://loinc.org',code:codes[v.type]}],text:v.type},subject:{reference:'Patient/'+p.id},effectiveDateTime:v.observed_at,valueQuantity:{value:v.value,unit:v.unit,system:'http://unitsofmeasure.org',code:units[v.unit]}}});
+    audit(a,'fhir.preview.export',p.id);return {resourceType:'Bundle',type:'collection',entry:entries};
+  });
   const snapshot=a=>{
     requireThat(a,401,'Sign in required');
     return {
@@ -134,9 +177,10 @@ export function openStore(path = ':memory:') {
       vitals:clinical.includes(a.role)?all('SELECT id,patient_id,type,value,unit,observed_at,source FROM vitals WHERE org=? ORDER BY observed_at DESC LIMIT 100',a.org):[],
       incidents:ops.includes(a.role)?all('SELECT id,category,label,state FROM incidents WHERE org=? ORDER BY created_at DESC LIMIT 100',a.org):[],
       inventory:['admin','pharmacist'].includes(a.role)?all('SELECT sku,quantity,daily_use,lead_days FROM inventory WHERE org=? ORDER BY sku LIMIT 200',a.org).map(x=>({...x,...stockProjection(x.quantity,x.daily_use,x.lead_days)})):[],
+      devices:a.role==='admin'?all('SELECT id,patient_id,enabled FROM devices WHERE org=? ORDER BY id LIMIT 200',a.org):[],
       audit:a.role==='admin'?all('SELECT seq,action,target,at,previous,hash FROM audit WHERE org=? ORDER BY seq DESC LIMIT 100',a.org):[]
     };
   };
   const verifyAudit=a=>{allowed(a,['admin']);let previous='genesis';for(const e of all('SELECT * FROM audit WHERE org=? ORDER BY seq',a.org)){if(e.previous!==previous||e.hash!==digest(JSON.stringify([e.org,e.actor,e.action,e.target,e.at,e.previous])))return false;previous=e.hash;}return true;};
-  return {db,createUser,login,actor,logout,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,snapshot,verifyAudit};
+  return {db,createUser,login,actor,logout,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,snapshot,verifyAudit};
 }
