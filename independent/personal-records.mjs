@@ -18,7 +18,7 @@ const schemas={
  Order:{required:['subject','medicine','quantity','status'],fields:{subject,medicine:str(120),quantity:x=>Number.isSafeInteger(x)&&x>=1&&x<=100,status:one('draft'),address:str(500)}},
  AyushRecord:{required:['system','concern'],fields:{system:one('ayurveda','yoga','unani','siddha','homeopathy'),concern:str(1500),remedy:str(1500),practitioner:str(120),notes:str(2000),date}}
 };
-function validate(kind,data,partial=false){
+export function validate(kind,data,partial=false){
  requireThat(Object.hasOwn(schemas,kind)&&data&&typeof data==='object'&&!Array.isArray(data),400,'Unsupported personal record.');
  const s=schemas[kind];for(const [k,v] of Object.entries(data))requireThat(Object.hasOwn(s.fields,k)&&s.fields[k](v),400,'Invalid field: '+k);
  if(!partial)for(const k of s.required)requireThat(Object.hasOwn(data,k)&&(typeof data[k]!=='string'||data[k].trim()),400,'Required field: '+k);

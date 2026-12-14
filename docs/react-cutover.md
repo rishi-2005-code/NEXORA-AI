@@ -17,3 +17,7 @@ Node 22.13+; npm install; npm run build; provision a test account; npm run indep
 ### Extended hospital workflows
 
 Independent APIs and staff forms now include bed transfer, author-signed notes, lab/radiology ordered–received–reported–verified states with separate reviewer, invoice totals in integer paise, idempotent payment recording with overpayment prevention, and internal claim review. New lab, radiology and billing roles are provisioned via CLI. These are not diagnostic device integrations, legal signatures, actual payments, insurer submission, or complete legacy parity. Legacy multi-facility masters, medication dispensing/stock movements, external PACS/LIS, telehealth and insurance partners remain outstanding.
+
+### Reconcile fictional Base44-format exports
+
+`node independent/legacy-fixture.mjs independent/fixtures/legacy-personal.json /tmp/nexora-fixture.json` converts supported synthetic rows into the account import format and reports source/converted/blocked counts. The converter requires an explicit fictional owner, demo-prefixed IDs, known fields and source timestamps. It refuses to write output if unsupported rows exist or if a batch exceeds 100 rows. The output uses deterministic source IDs and can be pasted into the React migration screen for dry-run/import. It does not fetch Base44, access real data, transfer accounts, or silently downgrade confirmed/attached records. The AYUSH diary UI now uses the independent personal records API.
