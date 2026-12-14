@@ -98,3 +98,9 @@
     @apply bg-background text-foreground font-body;
   }
 }
+
+/* Session-scoped accessibility preference. Do not persist health-related choices. */
+html.nexora-large-text { font-size: 118%; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
