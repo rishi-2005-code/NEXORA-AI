@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+dist
+mobile-dist
+.env
+.env.*
+*.sqlite*
+*.pem
+*.key
+*.p12
+*.mobileprovision
+*.log
+migration-private/
+private-exports/
+android/
+ios/

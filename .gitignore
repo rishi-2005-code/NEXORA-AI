@@ -41,3 +41,7 @@ mobile-dist/
 capacitor.config.json
 android/
 ios/
+
+private-exports/
+migration-private/
+clinical-eval-*.json
