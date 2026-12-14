@@ -23,6 +23,12 @@ test('community consent, data minimization, ownership, tenant scope, withdrawal 
  assert.equal(q.complete(m,{id:r.id,version:2}).state,'completed');
  const second=q.create(m,input);assert.equal(q.withdraw(m,{id:second.id,version:1}).state,'withdrawn');
  assert.throws(()=>q.respond(a,{id:second.id,version:1,guidance:'ask_about_transport'}),{status:409});
+ const interpreter=q.create(m,{category:'sign_language_interpreter',synthetic:true,consent:true});
+ assert.equal(q.queue(a)[0].category,'sign_language_interpreter');
+ assert.throws(()=>q.respond(b,{id:interpreter.id,version:1,guidance:'ask_about_sign_language_interpreter'}),{status:404});
+ const reviewed=q.respond(a,{id:interpreter.id,version:1,guidance:'ask_about_sign_language_interpreter'});
+ assert.equal(reviewed.guidance,'ask_about_sign_language_interpreter');
+ assert.equal(q.complete(m,{id:interpreter.id,version:2}).state,'completed');
  assert.equal(q.queue(a).length,0);assert.equal(s.verifyAudit(user('A','auditor','admin')),true);
  }finally{s.db.close();}
 });
