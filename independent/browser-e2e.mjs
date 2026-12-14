@@ -84,6 +84,10 @@ try{
   await page.getByRole('link',{name:'Open Care planner',exact:true}).waitFor();
   await page.getByRole('button',{name:'Transcribe one phrase'}).click();
   await until(()=>page.locator('#caption').inputValue(),'open care planner','Local speech transcript');
+  await page.getByRole('button',{name:'Use transcript on communication board',exact:true}).click();
+  assert.equal(await page.locator('#display').textContent(),'open care planner');
+  assert.equal(await page.getByLabel('Your message').inputValue(),'open care planner');
+  await page.getByRole('button',{name:'Clear message',exact:true}).click();
   await page.getByRole('button',{name:'Clear transcript',exact:true}).click();
   assert.equal(await page.getByLabel('Editable transcript').inputValue(),'');
   await page.evaluate(()=>{Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:undefined});Object.defineProperty(window,'webkitSpeechRecognition',{configurable:true,value:undefined});});
@@ -135,6 +139,9 @@ try{
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('heading',{name:'Your care, made simpler'}).waitFor();
   const search=page.getByRole('searchbox',{name:'Search healthcare services'});
+  await page.getByRole('link',{name:'Skip to content',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#workspace-content').evaluate(el=>document.activeElement===el),true);
   await search.fill('transport');
   await page.getByRole('link',{name:/Affordable healthcare/}).waitFor();
   assert.equal(await page.getByRole('link',{name:/Hospital operations/}).count(),0);

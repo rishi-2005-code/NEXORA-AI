@@ -5,6 +5,9 @@ test('navigation is exact, normalized, allowlisted and never submits arbitrary a
  assert.equal(resolveCommand('  OPEN   CARE PLANNER! ').href,'/app/care-planner');
  assert.equal(resolveCommand('सांकेतिक भाषा।').href,'#sign');
  assert.equal(resolveCommand('open public resources').href,'/community');
+ assert.equal(resolveCommand('open appointments').href,'/app/appointments');
+ assert.equal(resolveCommand('मेडिकल आईडी').href,'/app/medical-id');
+ assert.equal(resolveCommand('interpreter support').href,'/app/community-access');
  for(const input of ['delete account','submit prescription','https://evil.example','javascript:alert(1)','open home and submit',null,'x'.repeat(81)])assert.equal(resolveCommand(input),null);
  assert.ok(destinations.every(d=>d.href.startsWith('/')||d.href.startsWith('#')));
 });

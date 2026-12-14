@@ -19,3 +19,7 @@ Public entry: `/accessibility/` (also linked from login, the workspace header, s
 ## Verification and limits
 
 Unit tests cover allowlisted navigation, text bounds, bilingual presets and consented interpreter requests. Chromium tests cover the actual UI, permission scope, text and contrast controls, typed navigation and simulated local speech API results. The simulated API does not prove real microphone, speech accuracy, TTS output, sign comprehension, screen-reader or Braille hardware compatibility. Validate with Deaf ISL users, qualified interpreters, blind and low-vision users, and assistive technology before production. No accessibility conformance or medical communication certification is claimed. No Base44 dependency introduced.
+
+### Follow-up hardening
+
+The communication board accepts an explicitly reviewed transcript via a local transfer button. Changing a message language stops speech playback; manual input cancels pending recognition. Language-pack results cannot overwrite the status of a newer microphone action. Interpreter guidance defaults to the selected request category and changing category renews explicit consent. Forced-colors styles and keyboard skip focus improve assistive navigation. Chromium uses Node-side bounded polling rather than dynamic evaluation, preserving the existing strict Content Security Policy. Tests exercise these additions; real assistive hardware and clinical accessibility remain unvalidated.
