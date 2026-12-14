@@ -30,6 +30,7 @@ import Responders from '@/pages/Responders';
 import EnterpriseDashboard from '@/pages/EnterpriseDashboard';
 import HospitalOperations from '@/pages/HospitalOperations';
 import Login from '@/pages/Login';
+import Migration from '@/pages/Migration';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
@@ -83,6 +84,7 @@ const AuthenticatedApp = () => {
           <Route path="/blood" element={<BloodDonor />} />
           <Route path="/responders" element={<Responders />} />
           <Route path="/enterprise" element={<EnterpriseDashboard />} />
+          <Route path="/migration" element={<Migration />} />
           <Route path="/hospital-operations" element={<HospitalOperations />} />
         </Route>
       </Route>
@@ -97,7 +99,7 @@ function App() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
-        <Router>
+        <Router basename="/app">
           <ScrollToTop />
           <AuthenticatedApp />
         </Router>

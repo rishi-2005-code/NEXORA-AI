@@ -8,12 +8,12 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
-const STORAGE_KEY = "nexora_tc_accepted";
+const STORAGE_KEY = "nexora_independent_preview_terms_v1";
 
 const POINTS = [
   { t: "Not a substitute for a doctor", d: "NEXORA AI gives general guidance only. It never replaces professional medical advice, diagnosis, or emergency care. In an emergency, call 102 / your local emergency number." },
-  { t: "Your data is secured", d: "Your health records, vitals and chats are stored securely and tied to your account. We never sell your data. Only you and those you authorise can access it." },
-  { t: "AI can be wrong", d: "Symptom checks and snake identification are estimates, not a diagnosis. Always use your judgement and seek professional help when unsure." },
+  { t: "Synthetic records only", d: "Records are account-scoped in an unencrypted demo database. Do not enter real or identifiable health information." },
+  { t: "AI can be wrong", d: "AI outputs may be incorrect; snake species identification is not offered. Always use your judgement and seek professional help when unsure." },
   { t: "Use at your own risk", d: "You are responsible for decisions made using this app. LifeLine Dynamics is not liable for outcomes from acting on app guidance." },
 ];
 

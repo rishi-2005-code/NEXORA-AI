@@ -55,6 +55,7 @@ export default function Layout() {
         <Outlet context={{ theme, toggleTheme: toggle }} />
       </main>
 
+      <div className="text-xs px-4 py-1 bg-neutral-900">Synthetic-data preview only. No emergency dispatch or actual booking.</div>
       <BottomNav />
       <TermsDialog />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />

@@ -189,3 +189,7 @@ NEXORA includes an optional hospital-facing workspace at `/enterprise`, with org
 ### OpenAI-only consultation migration
 
 Human and pet consultation now link to the [independent chat](independent/README.md#openai-only-human-and-pet-chat) on this branch. Set the backend `OPENAI_API_KEY` and optional `OPENAI_MODEL`, plus the legacy frontend `VITE_NEXORA_INDEPENDENT_URL` to the independent HTTPS origin. No Base44 fallback for Consult. AYUSH, snakebite handoff and health review now also link to independent OpenAI modules on this branch. Synthetic-data preview only; not deployed by this change.
+
+### React application independent cutover
+
+Build with `npm install && npm run build`, start `npm run independent:start`, and open `/app/` on the independent server (port 8080 by default). Provision a synthetic account using the independent README. The React shell no longer uses the Base44 SDK or Vite plugin; personal records are owner-scoped and hospital operations use the independent workspace. Legacy native builds and some hospital/partner functions remain pending. See [cutover instructions](docs/react-cutover.md).

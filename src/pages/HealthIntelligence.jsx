@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Network, ShieldCheck, Brain, FileText, Leaf } from "lucide-react";
-import { independentModuleUrl } from "@/lib/independentModuleUrl";
+import { request } from "@/api/nexoraClient";
 import { useAuth } from "@/lib/AuthContext";
 import { simulateCirculation, validateGraphCandidates, normalizeOpinion } from "@/lib/healthResearch.mjs";
 import { saveDevice, restoreDevice, deleteDevice } from "@/lib/deviceHealthVault.mjs";
@@ -102,39 +102,11 @@ export default function HealthIntelligence(){
       download(encrypted,"nexora-"+kind+".encrypted.json");setPass("");setMessage("Encrypted file download requested. Keep the passphrase separately.");
     });
   }
-  function prepareIndependentReview(mode){
-    run(async()=>{
-      if(!consent)throw new Error("Confirm fictional records only.");
-      const target=independentModuleUrl("review",mode);
-      if(!target)throw new Error("Independent service not configured.");
-      const payload=reviewPayload(workspace,key,selected);
-      await navigator.clipboard.writeText(JSON.stringify(payload,null,2));
-      setConsent(false);
-      setMessage("Fictional records copied. Open the independent module and paste into the records field; confirm OpenAI consent there.");
-    });
+  function requestReview(){
+    run(async()=>{if(!consent)throw Error("Confirm fictional records and OpenAI consent.");const payload=reviewPayload(workspace,key,selected);setReview(null);setConsent(false);const data=await request("health-review",{...payload,consent:true,synthetic:true});if(!Array.isArray(data.panels))throw Error("Review unavailable.");setReview(data.panels);setMessage("Verify all statements against your fictional records.");});
   }
-  function requestReview(){prepareIndependentReview("review");}
-  function requestGraph(){prepareIndependentReview("graph");}
-  function importIndependentResult(event){
-    const file=event.target.files?.[0];
-    event.target.value="";
-    if(!file)return;
-    run(async()=>{
-      if(file.size>100000)throw new Error("Result file too large.");
-      const data=JSON.parse(await file.text());
-      const payload=reviewPayload(workspace,key,selected), ids=new Set(payload.records.map(r=>r.id));
-      if(Array.isArray(data.candidates)){
-        setCandidates(validateGraphCandidates(payload.records,data.candidates));setAccepted([]);
-        setMessage("Imported candidate quotes; verify against the currently selected fictional records.");
-      }else if(Array.isArray(data.panels)){
-        setReview(["memory","reviewer","skeptic"].map(id=>{
-          const panel=data.panels.find(p=>p?.id===id);
-          const items=Array.isArray(panel?.items)?panel.items.slice(0,5).filter(x=>typeof x?.text==="string"&&x.text.trim()&&x.text.length<=800&&Array.isArray(x.record_ids)&&x.record_ids.length&&x.record_ids.every(id=>ids.has(id))).map(x=>({text:x.text,record_ids:[...new Set(x.record_ids)]})):[];
-          return {id,status:items.length?"ok":"unavailable",items};
-        }));
-        setMessage("Imported review; verify every statement against the selected fictional records.");
-      }else throw new Error("Invalid review result.");
-    });
+  function requestGraph(){
+    run(async()=>{if(!consent)throw Error("Confirm fictional records and OpenAI consent.");const payload=reviewPayload(workspace,key,selected);setCandidates([]);setAccepted([]);setConsent(false);const data=await request("health-review",{...payload,consent:true,synthetic:true,mode:"graph"});setCandidates(validateGraphCandidates(payload.records,data.candidates));setMessage("Verify candidate quotations.");});
   }
 
   function addOpinion(){
@@ -176,8 +148,7 @@ export default function HealthIntelligence(){
       </Section>
       <Section icon={Network} title="AI-assisted graph extraction">
         <p className="text-xs text-white/60">Select notes below and give AI consent, then extract exact source quotes into candidate categories. Accept only accurate categories; this adds session-only evidence links, not clinical inferences.</p>
-        <button type="button" className={button} disabled={!consent||!selectedRows.length||selectedRows.length>20} onClick={requestGraph}>Copy fictional records for graph extraction</button>
-        {independentModuleUrl("review","graph")&&<a className={secondary} href={independentModuleUrl("review","graph")} target="_blank" rel="noreferrer">Open independent graph extraction</a>}
+        <button type="button" className={button} disabled={!consent||!selectedRows.length||selectedRows.length>20} onClick={requestGraph}>Extract evidence links</button>
         {candidates.map((c,i)=><div key={i} className="rounded-xl border border-neutral-800 p-3 space-y-1"><p className="text-xs text-[#8fb347]">{c.record_id} · {c.category.replaceAll("_"," ")}</p><p className="text-sm break-words">{c.quote}</p><button type="button" className={secondary} onClick={()=>setAccepted(a=>a.includes(i)?a.filter(x=>x!==i):[...a,i])}>{accepted.includes(i)?"Remove accepted link":"Accept evidence link"}</button></div>)}
         {accepted.length>0&&<div className="space-y-1"><p className="text-sm font-semibold">Accepted evidence edges (session only)</p>{accepted.map(i=><p key={i} className="text-xs break-words">{candidates[i].record_id} → {candidates[i].category} → “{candidates[i].quote}”</p>)}</div>}
       </Section>
@@ -211,12 +182,10 @@ export default function HealthIntelligence(){
         {!rows.length&&<p className="text-xs text-white/50">No matching records.</p>}
       </Section>
       <Section icon={Brain} title="5 · AI memory and multi-agent visit review">
-        <p className="text-xs text-white/60">Three OpenAI calls in the independent module prepare a timeline summary, clinician questions and missing-context notes. They use the same configured model and are not a medical second opinion. Copy fictional records only; import the resulting JSON here.</p>
+        <p className="text-xs text-white/60">Three OpenAI calls in the independent module prepare a timeline summary, clinician questions and missing-context notes. They use the same configured model and are not a medical second opinion. Only selected fictional records are sent to OpenAI.</p>
         <details className="text-xs text-white/70"><summary className="cursor-pointer">Preview exactly which record text will be sent ({selectedRows.length})</summary><div className="max-h-48 overflow-auto space-y-2 mt-2">{selectedRows.map(r=><p key={r.id} className="break-words">{r.id} · {r.time} · {r.text}</p>)}</div></details>
-        <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} className="mt-1"/>I confirm these are fictional records only, and consent to copying them for independent OpenAI processing.</label>
-        <button type="button" className={button} disabled={!consent||!selectedRows.length||selectedRows.length>20} onClick={requestReview}>Copy fictional records for AI review</button>
-        {independentModuleUrl("review")&&<a className={secondary} href={independentModuleUrl("review")} target="_blank" rel="noreferrer">Open independent review</a>}
-        <label className="block text-xs">Import independent review or graph result JSON<input type="file" accept=".json,application/json" onChange={importIndependentResult}/></label>
+        <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} className="mt-1"/>I confirm these are fictional records only, and consent to sending them to OpenAI for processing.</label>
+        <button type="button" className={button} disabled={!consent||!selectedRows.length||selectedRows.length>20} onClick={requestReview}>Run OpenAI review</button>
         {review&&<div className="space-y-2">{review.map(p=><div key={p.id} className="rounded-xl border border-neutral-800 p-3 space-y-2"><p className="font-semibold text-sm">{labels[p.id]||"Review"}</p>{p.status!=="ok"?<p className="text-xs text-white/50">Unavailable; no result was fabricated.</p>:p.items.map((item,i)=><p key={i} className="text-sm break-words">{item.text}<span className="block text-xs text-[#8fb347]">Record IDs: {item.record_ids.join(", ")} (verify against memory)</span></p>)}</div>)}</div>}
       </Section>
       <Section icon={FileText} title="Independent clinician opinion record">

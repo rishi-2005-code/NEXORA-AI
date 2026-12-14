@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Calendar, Video, CheckCircle2 } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { nexora } from "@/api/nexoraClient";
 import PullToRefresh from "@/components/PullToRefresh";
 
 export default function Appointments() {
   const navigate = useNavigate();
   const [appts, setAppts] = useState([]);
 
-  const load = async () => { try { setAppts(await base44.entities.Appointment.list("-created_date", 30)); } catch {} };
+  const load = async () => { try { setAppts(await nexora.entities.Appointment.list("-created_date", 30)); } catch {} };
   useEffect(() => { load(); }, []);
 
   return (
@@ -17,7 +17,7 @@ export default function Appointments() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold">Appointments</h2>
-            <p className="text-white/50 text-sm">Book in-person or video visits</p>
+            <p className="text-white/50 text-sm">Fictional appointment requests; no provider is notified</p>
           </div>
           <button onClick={() => navigate("/appointments/new")} className="w-11 h-11 rounded-full bg-[#418E66] grid place-items-center active:scale-90 transition">
             <Plus className="w-6 h-6" />

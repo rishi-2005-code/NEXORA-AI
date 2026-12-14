@@ -61,3 +61,7 @@ Visit /modules?mode=ayush, /modules?mode=snakebite or /modules?mode=review. The 
 - Health review: three OpenAI calls summarize selected fictional notes, propose clinician questions and flag missing context. Graph mode checks every candidate quotation against the input and accepts only known categories. Review outputs validate record IDs, not clinical correctness. Download JSON and import into the existing Health Intelligence workspace with the same selected fictional records. That workspace retains local tools but its legacy shell authentication is still Base44; the independent /modules interface itself does not require Base44.
 
 The retired legacy functions return HTTP 410 when deployed. No real records were migrated, no live API request tested and no clinical use authorized.
+
+## Original React app cutover
+
+Install frontend dependencies and build (`npm install`, `npm run build`), then start the independent server and open http://127.0.0.1:8080/app/. The React shell uses same-origin independent cookie auth and private record APIs. Create accounts with the CLI; reset via `node independent/server.mjs reset-password` with NEXORA_EMAIL and NEXORA_PASSWORD; this revokes all sessions. No Google OAuth, email OTP, or self-registration in this preview. The standalone workspace remains at /. Native packaging and legacy hospital functionality require additional migration. The original Base44 server files remain for reference, not invoked by the migrated frontend. No real data was imported. See docs/react-cutover.md.

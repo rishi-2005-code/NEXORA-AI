@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck, HeartPulse, Activity, Footprints, PersonStanding, Plus } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { nexora } from "@/api/nexoraClient";
 import { useToast } from "@/components/ui/use-toast";
 import PullToRefresh from "@/components/PullToRefresh";
 import VitalHistoryChart from "@/components/VitalHistoryChart";
@@ -40,7 +40,7 @@ function SubjectWatch({ subject, setSubject }) {
     setLoading(true);
     setLoadError(false);
     try {
-      const list = await base44.entities.Vital.filter({ subject }, "-created_date", 30);
+      const list = await nexora.entities.Vital.filter({ subject }, "-created_date", 30);
       if (mounted.current && id === request.current) {
         setVitals(list.filter(v => v.subject === subject));
       }
@@ -70,7 +70,7 @@ function SubjectWatch({ subject, setSubject }) {
     saveLock.current = true;
     setSaving(true);
     try {
-      await base44.entities.Vital.create({ subject, ...reading, source });
+      await nexora.entities.Vital.create({ subject, ...reading, source });
       if (mounted.current) {
         await loadVitals();
         if (mounted.current) toast({ title: type === "fall" ? "Fall event logged" : "Reading saved" });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { nexora } from "@/api/nexoraClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ export default function Responders() {
   const [form, setForm] = useState({ name: "", profession: "Doctor", certifications: "", city: "", phone: "", available: true });
 
   const load = async () => {
-    try { setResponders(await base44.entities.Responder.list("-created_date", 100)); }
+    try { setResponders(await nexora.entities.Responder.list("-created_date", 100)); }
     catch {} finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -24,10 +24,10 @@ export default function Responders() {
     if (!form.name || !form.profession) return toast({ title: "Name and profession required", variant: "destructive" });
     setAdding(true);
     try {
-      await base44.entities.Responder.create(form);
+      await nexora.entities.Responder.create(form);
       setForm({ name: "", profession: "Doctor", certifications: "", city: "", phone: "", available: true });
       await load();
-      toast({ title: "You're registered as a responder" });
+      toast({ title: "Fictional private directory entry saved" });
     } catch (err) { toast({ title: "Register failed", description: err.message, variant: "destructive" }); }
     finally { setAdding(false); }
   };

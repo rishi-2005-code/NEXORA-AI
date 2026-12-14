@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { ChevronDown } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { nexora } from "@/api/nexoraClient";
 import { useToast } from "@/components/ui/use-toast";
 
 const SPECIALTIES = ["General physician", "Cardiology", "Pediatrics", "Dermatology", "Orthopedics", "Veterinarian"];
@@ -25,8 +25,8 @@ export default function AppointmentsNew() {
     if (!name || !date) { toast({ title: "Name and date required", variant: "destructive" }); return; }
     setSaving(true);
     try {
-      await base44.entities.Appointment.create({ subject, patient_name: name, specialty, type, date, time, status: "requested" });
-      toast({ title: "Appointment requested" });
+      await nexora.entities.Appointment.create({ subject, patient_name: name, specialty, type, date, time, status: "requested" });
+      toast({ title: "Local request recorded; no booking confirmed" });
       navigate("/appointments");
     } catch (e) { toast({ title: "Failed", description: e.message, variant: "destructive" }); }
     finally { setSaving(false); }

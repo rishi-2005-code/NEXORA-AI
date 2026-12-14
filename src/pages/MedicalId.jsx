@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { nexora } from "@/api/nexoraClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +29,7 @@ export default function MedicalId() {
   useEffect(() => {
     (async () => {
       try {
-        const list = await base44.entities.MedicalID.list("-created_date", 1);
+        const list = await nexora.entities.MedicalID.list("-created_date", 1);
         if (list[0]) { setRec(list[0]); setForm({ ...list[0] }); }
       } catch {}
     })();
@@ -41,9 +41,9 @@ export default function MedicalId() {
     setSaving(true);
     try {
       if (rec) {
-        await base44.entities.MedicalID.update(rec.id, form);
+        await nexora.entities.MedicalID.update(rec.id, form);
       } else {
-        const created = await base44.entities.MedicalID.create(form);
+        const created = await nexora.entities.MedicalID.create(form);
         setRec(created);
       }
       toast({ title: "Medical ID saved" });
