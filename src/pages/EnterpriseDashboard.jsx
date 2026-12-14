@@ -75,7 +75,7 @@ export default function EnterpriseDashboard() {
   }, [orgId]);
 
   const runIntegration = async (action, fields, success) => {
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError(""); setMessage(""); setIntegrationResult(null);
     try {
       const result = await invokeIntegration(action, fields);
       setIntegrationResult(result);
@@ -229,6 +229,7 @@ export default function EnterpriseDashboard() {
     </form>
     <section className={panel}><div className="mb-4"><h2 className="text-lg font-semibold">Appointment schedule</h2><p className="mt-1 text-sm text-slate-400">Organization-scoped appointment requests and confirmations.</p></div>
       <Table headers={["Patient", "Visit", "Scheduled", "Status", "Actions"]} empty="No appointments in this organization.">{data.appointments.map((x) => <tr key={x.id}><Cell><p className="font-medium">{x.patient_name}</p><p className="text-xs text-slate-500">{x.specialty || "General"}</p></Cell><Cell>{x.type}</Cell><Cell>{x.date} · {x.time}</Cell><Cell><Badge tone={x.status === "confirmed" ? "green" : x.status === "cancelled" ? "red" : "amber"}>{x.status}</Badge></Cell><Cell>{x.status === "requested" ? <div className="flex gap-1"><button className={button} disabled={busy} onClick={() => run("appointment_update", { id: x.id, status: "confirmed" }, "Appointment confirmed.")}>Confirm</button><button className={outline} disabled={busy} onClick={() => run("appointment_update", { id: x.id, status: "cancelled" }, "Appointment cancelled.")}>Cancel</button></div> : x.type === "video" && x.status === "confirmed" ? <button className={outline} disabled={busy || !x.patient_record_id} onClick={() => runIntegration("telehealth_create", { appointment_id: x.id }, "Telehealth session created; share its secure join link with the intended participants.")}>Create video session</button> : "—"}</Cell></tr>)}</Table>
+      {integrationResult?.join_url && <div className="mt-4 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3"><p className="text-sm font-medium">Telehealth session ready</p><a className="mt-1 inline-block text-sm text-emerald-300 underline" href={integrationResult.join_url} target="_blank" rel="noopener noreferrer">Open secure provider session</a><p className="mt-1 text-xs text-slate-400">Share the session link only with the verified patient and clinician.</p></div>}
       <div className="mt-4">{notice("Video session creation calls the configured provider only for a confirmed patient-linked appointment with active telehealth consent. Provider authentication, secure media, identity verification and consent evidence must still be validated before live use.")}</div>
     </section>
   </div>;

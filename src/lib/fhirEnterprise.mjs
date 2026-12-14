@@ -112,11 +112,12 @@ export function buildFhirCollectionBundle(patient, resources = []) {
 }
 
 export function buildFhirTransactionBundle(resources = []) {
-  const entries = resources.map((resource) => {
+  const entries = resources.map((resource, index) => {
     if (!resource || !SUPPORTED_FHIR_RESOURCE_TYPES.includes(resource.resourceType)) {
       throw new TypeError("Cannot export an unsupported FHIR resource.");
     }
-    const id = safeId(resource.id);
+    const identifier = Array.isArray(resource.identifier) ? resource.identifier.find((item) => text(item?.value)) : null;
+    const id = safeId(resource.id || identifier?.value || (resource.resourceType + "-" + (index + 1)));
     return {
       resource: { ...resource, id },
       request: { method: "PUT", url: resource.resourceType + "/" + id }

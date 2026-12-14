@@ -37,6 +37,8 @@ test("builds a FHIR transaction Bundle using PUT resource requests", () => {
   const transaction = buildFhirTransactionBundle([patient]);
   assert.equal(transaction.type, "transaction");
   assert.deepEqual(transaction.entry[0].request, { method: "PUT", url: "Patient/external-1" });
+  const identified = buildFhirTransactionBundle([{ resourceType: "Observation", identifier: [{ value: "OBS-22" }] }]);
+  assert.deepEqual(identified.entry[0].request, { method: "PUT", url: "Observation/OBS-22" });
   const collection = buildFhirCollectionBundle({ id: "p1", patient_name: "Asha Rao", mrn: "MRN-100" }, []);
   assert.equal(collection.entry[0].resource.resourceType, "Patient");
 });

@@ -3,7 +3,9 @@ const decoder = new TextDecoder();
 
 function decodeBase64(value) {
   if (typeof value !== "string" || !value.trim()) throw new Error("A configured encryption key is required.");
-  const binary = atob(value.trim());
+  let binary;
+  try { binary = atob(value.trim()); }
+  catch { throw new Error("Encryption key must be valid Base64 encoding of exactly 32 bytes."); }
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
