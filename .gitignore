@@ -30,3 +30,18 @@ dist-ssr
 .env
 .vite
 base44/.app.jsonc
+
+# Independent synthetic database and journal files
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+
+mobile-dist/
+capacitor.config.json
+android/
+ios/
+
+private-exports/
+migration-private/
+clinical-eval-*.json

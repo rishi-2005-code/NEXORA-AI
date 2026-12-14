@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: nexora_staging
+      POSTGRES_USER: nexora
+      POSTGRES_PASSWORD: ${NEXORA_PG_PASSWORD:?Set a unique staging database password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexora -d nexora_staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  app:
+    build: .
+    network_mode: "service:postgres"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://nexora:${NEXORA_PG_PASSWORD:?Set a URL-safe staging password}@127.0.0.1:5432/nexora_staging
+      NEXORA_PG_LOCAL: "1"
+      NEXORA_ORIGIN: ${NEXORA_ORIGIN:-http://127.0.0.1:8080}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-chat-latest}
+      NEXORA_DELIVERY_OTP_KEY: ${NEXORA_DELIVERY_OTP_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      NEXORA_EMAIL_FROM: ${NEXORA_EMAIL_FROM:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      REDIS_URL: ${REDIS_URL:-}
+      NEXORA_REDIS_LOCAL: ${NEXORA_REDIS_LOCAL:-0}
+      NEXORA_METRICS_TOKEN: ${NEXORA_METRICS_TOKEN:-}
+      NEXORA_AUDIT_ANCHOR_KEY: ${NEXORA_AUDIT_ANCHOR_KEY:-}
+      NEXORA_MFA_KEY: ${NEXORA_MFA_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      NEXORA_DICOM_SANDBOX_URL: ${NEXORA_DICOM_SANDBOX_URL:-}
+      NEXORA_DICOM_SANDBOX_TOKEN: ${NEXORA_DICOM_SANDBOX_TOKEN:-}
+      NEXORA_FHIR_SANDBOX_URL: ${NEXORA_FHIR_SANDBOX_URL:-}
+      NEXORA_FHIR_SANDBOX_TOKEN: ${NEXORA_FHIR_SANDBOX_TOKEN:-}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp"]
+volumes:
+  postgres-data:

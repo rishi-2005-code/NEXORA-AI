@@ -1,0 +1,20 @@
+name: Independent backend tests
+on:
+  push:
+    paths: ['independent/**', '.github/workflows/independent-backend.yml']
+  pull_request:
+    paths: ['independent/**', '.github/workflows/independent-backend.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check independent/public/app.js
+      - run: node --check independent/public/chat.js
+      - run: node --check independent/public/modules.js
+      - run: node --test independent/*.test.mjs

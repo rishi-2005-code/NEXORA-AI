@@ -1,0 +1,19 @@
+name: Security preview checks
+on:
+  push:
+    paths: ['independent/**','package.json','.github/workflows/security-preview.yml']
+  pull_request:
+    paths: ['independent/**','package.json','.github/workflows/security-preview.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=critical
+      - run: npm run independent:test

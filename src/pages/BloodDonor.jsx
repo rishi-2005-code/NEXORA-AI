@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { nexora } from "@/api/nexoraClient";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ export default function BloodDonor() {
   const [form, setForm] = useState({ name: "", blood_type: "O+", city: "", phone: "", available: true });
 
   const load = async () => {
-    try { setDonors(await base44.entities.BloodDonor.list("-created_date", 100)); }
+    try { setDonors(await nexora.entities.BloodDonor.list("-created_date", 100)); }
     catch {} finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -26,10 +26,10 @@ export default function BloodDonor() {
     if (!form.name || !form.blood_type) return toast({ title: "Name and blood type required", variant: "destructive" });
     setAdding(true);
     try {
-      await base44.entities.BloodDonor.create(form);
+      await nexora.entities.BloodDonor.create(form);
       setForm({ name: "", blood_type: "O+", city: "", phone: "", available: true });
       await load();
-      toast({ title: "You're registered as a donor" });
+      toast({ title: "Fictional private directory entry saved" });
     } catch (err) { toast({ title: "Register failed", description: err.message, variant: "destructive" }); }
     finally { setAdding(false); }
   };
@@ -38,7 +38,7 @@ export default function BloodDonor() {
     <div className="px-4 py-4 space-y-5 max-w-2xl mx-auto">
       <header>
         <h1 className="text-2xl font-bold">Blood Donor Network</h1>
-        <p className="text-sm text-white/55 mt-1">Register to be alerted when someone nearby urgently needs your blood type.</p>
+        <p className="text-sm text-white/55 mt-1">Private fictional directory only; no alerts, donor verification or emergency matching.</p>
       </header>
 
       <form onSubmit={add} className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-3">
@@ -68,12 +68,12 @@ export default function BloodDonor() {
           </div>
         </div>
         <Button type="submit" disabled={adding} className="w-full bg-[#c4793f] hover:bg-[#c4793f]/90 flex items-center gap-2">
-          <Plus className="w-4 h-4" /> {adding ? "Registering…" : "Register as donor"}
+          <Plus className="w-4 h-4" /> {adding ? "Registering…" : "Save fictional donor"}
         </Button>
       </form>
 
       <section>
-        <div className="flex items-center gap-2 mb-2"><Droplet className="w-4 h-4 text-[#c4793f]" /><h3 className="font-semibold">Available donors</h3></div>
+        <div className="flex items-center gap-2 mb-2"><Droplet className="w-4 h-4 text-[#c4793f]" /><h3 className="font-semibold">Private entries</h3></div>
         {loading ? <p className="text-sm text-white/40">Loading…</p> :
          donors.length === 0 ? <p className="text-sm text-white/40 text-center py-8">No donors registered yet.</p> :
          <div className="space-y-2">

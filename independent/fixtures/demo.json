@@ -1,0 +1,26 @@
+{
+  "schema": "nexora.synthetic.v1",
+  "synthetic": true,
+  "patients": [
+    {
+      "sourceId": "demo-human-1",
+      "alias": "DEMO-HUMAN-1",
+      "subject": "human"
+    },
+    {
+      "sourceId": "demo-pet-1",
+      "alias": "DEMO-PET-1",
+      "subject": "pet"
+    }
+  ],
+  "beds": [
+    {
+      "sourceId": "demo-bed-1",
+      "label": "DEMO-BED-1"
+    },
+    {
+      "sourceId": "demo-bed-2",
+      "label": "DEMO-BED-2"
+    }
+  ]
+}

@@ -3,16 +3,10 @@ name: Build NEXORA-AI IPA
 on:
   workflow_dispatch:
     inputs:
-      base44_url:
-        description: Published Base44 app URL (https://...)
+      nexora_origin:
+        description: Independent NEXORA HTTPS origin (synthetic staging only)
         required: true
         type: string
-        default: https://nexora.base44.app
-      base44_app_id:
-        description: Base44 app ID (not an API key or access token)
-        required: true
-        type: string
-        default: '6a93397b4b5acaa69bef71a9'
       signed_ipa:
         description: Create signed ad hoc IPA (requires Apple signing secrets)
         type: boolean
@@ -31,8 +25,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     env:
-      VITE_BASE44_APP_BASE_URL: ${{ inputs.base44_url }}
-      VITE_BASE44_APP_ID: ${{ inputs.base44_app_id }}
+      VITE_NEXORA_ORIGIN: ${{ inputs.nexora_origin }}
       IOS_BUNDLE_ID: ${{ inputs.bundle_id }}
     steps:
       - uses: actions/checkout@v5
@@ -46,25 +39,14 @@ jobs:
       - name: Install dependencies
         run: |
           npm install --no-audit --no-fund
-          npm install --no-audit --no-fund --save-exact @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor-community/bluetooth-le@7
-      - name: Configure Base44 and Capacitor
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          const url = new URL(process.env.VITE_BASE44_APP_BASE_URL);
-          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
-            throw new Error('Use the published HTTPS app origin, with no path or token.');
-          }
-          if (!/^[a-f0-9]{24}$/i.test(process.env.VITE_BASE44_APP_ID || '')) throw new Error('Base44 app ID is required.');
-          const appId = process.env.IOS_BUNDLE_ID;
-          if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(appId)) throw new Error('Invalid iOS bundle ID');
-          fs.writeFileSync('capacitor.config.json', JSON.stringify({appId, appName: 'NEXORA AI', webDir: 'dist'}, null, 2));
-          JS
-      - name: Build React and generate iOS project
+          npm install --no-audit --no-fund --save-exact @capacitor/core@7 @capacitor/cli@7 @capacitor/browser@7 @capacitor/ios@7 @capacitor-community/bluetooth-le@7
+      - name: Configure independent mobile launcher
+        run: node mobile/configure.mjs
+      - name: Build bundled launcher and generate iOS project
         run: |
           npm test
-          npm run build
-          test -f dist/index.html
+          npx vite build --config mobile/vite.config.mjs
+          test -f mobile-dist/index.html
           if [[ ! -d ios/App/App.xcodeproj ]]; then
             npx cap add ios
           fi

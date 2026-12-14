@@ -38,6 +38,10 @@ NEXORA AI (LifeLine Dynamics) is a health companion app that brings AI-assisted 
 
 ---
 
+## Independent backend (enterprise migration preview)
+
+The new [independent workspace](independent/README.md) runs on Node 22 and SQLite without Base44, its SDK, or AI credits. It supports synthetic hospital operations, consent, signed device events, FHIR export and offline operational knowledge retrieval. Existing React features still use Base44 until migration parity is achieved. See [the 13-workstream migration plan](docs/independent-migration.md).
+
 ## Getting Started
 
 ### Prerequisites
@@ -181,3 +185,19 @@ Notes:
 ## Healthcare enterprise workspace
 
 NEXORA includes an optional hospital-facing workspace at `/enterprise`, with organization-scoped patient workflows, staff roles, appointment coordination, clinician review queues, pharmacy verification, integration/device registries, operational analytics and governance tools. See [Healthcare Enterprise Suite](docs/healthcare-enterprise.md) for the FHIR R4 exchange gateway, signed device ingestion, medication terminology/safety adapters, PACS metadata search, telehealth and dispatch adapter contracts, required backend secrets, and the deployment/security acceptance checklist. Several integrations still require partner credentials, external services and formal validation.
+
+### OpenAI-only consultation migration
+
+Human and pet consultation now link to the [independent chat](independent/README.md#openai-only-human-and-pet-chat) on this branch. Set the backend `OPENAI_API_KEY` and optional `OPENAI_MODEL`, plus the legacy frontend `VITE_NEXORA_INDEPENDENT_URL` to the independent HTTPS origin. No Base44 fallback for Consult. AYUSH, snakebite handoff and health review now also link to independent OpenAI modules on this branch. Synthetic-data preview only; not deployed by this change.
+
+### React application independent cutover
+
+Build with `npm install && npm run build`, start `npm run independent:start`, and open `/app/` on the independent server (port 8080 by default). Provision a synthetic account using the independent README. The React shell no longer uses the Base44 SDK or Vite plugin; personal records are owner-scoped and hospital operations use the independent workspace. Legacy native builds and some hospital/partner functions remain pending. See [cutover instructions](docs/react-cutover.md).
+
+### Remaining migration staging
+
+PostgreSQL staging, linked Google sign-in, authenticator OTP, Base44-free mobile launcher builds, FHIR capability probe and HL7/DICOM previews have been added. See [clinical and security acceptance gates](docs/clinical-acceptance.md). Real Base44 data, native release builds and partner/clinical acceptance are not completed.
+
+### Advanced engineering workstreams
+
+See [advanced-workstreams](docs/advanced-workstreams.md) for command-centre metrics, equipment trend screening, pharmacy batches, emergency drills, historical patient timelines, One Health, occupational records, wearable fixture provenance, organization editions, curated evidence, transcript review, audit checkpointing and interoperability preflight. These are synthetic staging capabilities, not complete production implementations.

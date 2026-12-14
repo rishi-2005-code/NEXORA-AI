@@ -1,0 +1,30 @@
+{
+  "schema": "nexora.base44.synthetic.export.v1",
+  "synthetic": true,
+  "owner": "demo-owner1",
+  "entities": {
+    "Household": [
+      {
+        "id": "demo-household1",
+        "created_by_id": "demo-owner1",
+        "created_date": "2026-01-01T00:00:00Z",
+        "name": "DEMO-HUMAN",
+        "kind": "human",
+        "relation": "fictional"
+      }
+    ],
+    "Appointment": [
+      {
+        "id": "demo-appointment1",
+        "created_by_id": "demo-owner1",
+        "created_date": "2026-01-02T00:00:00Z",
+        "patient_name": "DEMO-HUMAN",
+        "subject": "human",
+        "type": "in-person",
+        "date": "2027-01-01",
+        "time": "10:00",
+        "status": "requested"
+      }
+    ]
+  }
+}

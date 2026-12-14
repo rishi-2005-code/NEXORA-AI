@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Network, ShieldCheck, Brain, FileText, Leaf } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { request } from "@/api/nexoraClient";
 import { useAuth } from "@/lib/AuthContext";
 import { simulateCirculation, validateGraphCandidates, normalizeOpinion } from "@/lib/healthResearch.mjs";
 import { saveDevice, restoreDevice, deleteDevice } from "@/lib/deviceHealthVault.mjs";
@@ -103,27 +103,12 @@ export default function HealthIntelligence(){
     });
   }
   function requestReview(){
-    run(async()=>{
-      if(!consent)throw new Error("Consent is required.");
-      setReview(null);
-      const payload=reviewPayload(workspace,key,selected);
-      const response=await base44.functions.invoke("HealthReview",{...payload,consent:true});
-      const data=response.data?.result||response.data;
-      if(!Array.isArray(data?.panels))throw new Error("AI review unavailable. Check backend deployment.");
-      setReview(data.panels);setConsent(false);setMessage("AI review returned. Verify every statement with the source records.");
-    });
+    run(async()=>{if(!consent)throw Error("Confirm fictional records and OpenAI consent.");const payload=reviewPayload(workspace,key,selected);setReview(null);setConsent(false);const data=await request("health-review",{...payload,consent:true,synthetic:true});if(!Array.isArray(data.panels))throw Error("Review unavailable.");setReview(data.panels);setMessage("Verify all statements against your fictional records.");});
   }
   function requestGraph(){
-    run(async()=>{
-      if(!consent)throw new Error("Consent required.");
-      const payload=reviewPayload(workspace,key,selected);
-      setCandidates([]);setAccepted([]);setConsent(false);
-      const response=await base44.functions.invoke("HealthReview",{...payload,consent:true,mode:"graph"});
-      const data=response.data?.result||response.data;
-      if(!Array.isArray(data?.candidates))throw new Error("Graph extraction unavailable. Deploy HealthReview first.");
-      setCandidates(validateGraphCandidates(payload.records,data.candidates));setMessage("Review the exact quotes before accepting their categories.");
-    });
+    run(async()=>{if(!consent)throw Error("Confirm fictional records and OpenAI consent.");const payload=reviewPayload(workspace,key,selected);setCandidates([]);setAccepted([]);setConsent(false);const data=await request("health-review",{...payload,consent:true,synthetic:true,mode:"graph"});setCandidates(validateGraphCandidates(payload.records,data.candidates));setMessage("Verify candidate quotations.");});
   }
+
   function addOpinion(){
     try{if(opinions.length>=100)throw new Error("Maximum 100 clinician notes.");const item=normalizeOpinion({...opinion,subjectKey:key});setOpinions([...opinions,item]);setOpinion({clinician:"",date:"",opinion:""});setMessage("External opinion recorded as user-transcribed, unverified.");}catch(e){setMessage(e.message);}
   }
@@ -197,10 +182,10 @@ export default function HealthIntelligence(){
         {!rows.length&&<p className="text-xs text-white/50">No matching records.</p>}
       </Section>
       <Section icon={Brain} title="5 · AI memory and multi-agent visit review">
-        <p className="text-xs text-white/60">Three independent calls to the configured Base44 AI integration produce a timeline summary, questions for a clinician and missing-context notes. They may use the same underlying model and are not independent doctors or a medical second opinion.</p>
+        <p className="text-xs text-white/60">Three OpenAI calls in the independent module prepare a timeline summary, clinician questions and missing-context notes. They use the same configured model and are not a medical second opinion. Only selected fictional records are sent to OpenAI.</p>
         <details className="text-xs text-white/70"><summary className="cursor-pointer">Preview exactly which record text will be sent ({selectedRows.length})</summary><div className="max-h-48 overflow-auto space-y-2 mt-2">{selectedRows.map(r=><p key={r.id} className="break-words">{r.id} · {r.time} · {r.text}</p>)}</div></details>
-        <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} className="mt-1"/>I am authorized to send these selected notes and timestamps to the AI service for processing.</label>
-        <button type="button" className={button} disabled={!consent||!selectedRows.length||selectedRows.length>20} onClick={requestReview}>Run AI review (max 20 records)</button>
+        <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} className="mt-1"/>I confirm these are fictional records only, and consent to sending them to OpenAI for processing.</label>
+        <button type="button" className={button} disabled={!consent||!selectedRows.length||selectedRows.length>20} onClick={requestReview}>Run OpenAI review</button>
         {review&&<div className="space-y-2">{review.map(p=><div key={p.id} className="rounded-xl border border-neutral-800 p-3 space-y-2"><p className="font-semibold text-sm">{labels[p.id]||"Review"}</p>{p.status!=="ok"?<p className="text-xs text-white/50">Unavailable; no result was fabricated.</p>:p.items.map((item,i)=><p key={i} className="text-sm break-words">{item.text}<span className="block text-xs text-[#8fb347]">Record IDs: {item.record_ids.join(", ")} (verify against memory)</span></p>)}</div>)}</div>}
       </Section>
       <Section icon={FileText} title="Independent clinician opinion record">

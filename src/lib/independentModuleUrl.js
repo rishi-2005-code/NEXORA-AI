@@ -1,0 +1,1 @@
+export function independentModuleUrl(mode,reviewMode){const target=new URL('/modules',window.location.origin);target.searchParams.set('mode',mode);if(reviewMode)target.searchParams.set('reviewMode',reviewMode);return target.href;}
