@@ -12,6 +12,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import Layout from '@/components/Layout';
 import Home from '@/pages/Home';
 import CommunityAccess from '@/pages/CommunityAccess';
+import Society from '@/pages/Society';
 import Consult from '@/pages/Consult';
 import Pharmacy from '@/pages/Pharmacy';
 import Watch from '@/pages/Watch';
@@ -69,6 +70,7 @@ const AuthenticatedApp = () => {
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
+          <Route path="/society" element={<Society />} />
           <Route path="/community-access" element={<CommunityAccess />} />
           <Route path="/consult" element={<Consult />} />
           <Route path="/pharmacy" element={<Pharmacy />} />
