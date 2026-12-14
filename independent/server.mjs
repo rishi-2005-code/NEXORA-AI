@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { hospitalInbox,createExchange } from './interoperability.mjs';
+import { advancedOperations } from './advanced-operations.mjs';
 import { createPartnerSandbox } from './partner-sandbox.mjs';
 import { createDeliveryOtp } from './delivery-otp.mjs';
 import { googleFlow } from './google-auth.mjs';
@@ -14,7 +15,7 @@ import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),deliveryOptions={},exchangeOptions={}}={}){
-  const personal=personalRecords(store.db), hospital=hospitalWorkflows(store);
+  const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store);
   const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
@@ -90,6 +91,9 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&Object.hasOwn(personalActions,path))return send(res,200,personal[personalActions[path]](actor,await parse(req)));
       if(req.method==='GET'&&path==='/api/workspace')return send(res,200,{...store.snapshot(actor),...hospital.snapshot(actor)});
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
+      if(req.method==='GET'&&path==='/api/advanced/dashboard')return send(res,200,advanced.dashboard(actor));
+      const advancedRoutes={'/api/advanced/save':'save','/api/advanced/list':'list','/api/advanced/drill':'drill','/api/advanced/timeline':'timeline'};
+      if(req.method==='POST'&&Object.hasOwn(advancedRoutes,path))return send(res,200,advanced[advancedRoutes[path]](actor,await parse(req)));
       if(req.method==='GET'&&path==='/api/interop/inbox')return send(res,200,inbox.list(actor));
       if(req.method==='POST'&&path==='/api/interop/stage')return send(res,200,inbox.stage(actor,await parse(req)));
       if(req.method==='POST'&&path==='/api/interop/review')return send(res,200,inbox.review(actor,await parse(req)));

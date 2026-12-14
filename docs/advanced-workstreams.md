@@ -1,0 +1,13 @@
+# Advanced workstreams — synthetic staging
+
+The independent hospital workspace includes a command centre and advanced record forms. All data must be fictional. Use DEMO identifiers and a distinct DEMO reference for each record. Example data JSON per kind:
+
+- equipment: {"asset":"DEMO-PUMP","metric":"vibration","unit":"mm/s","samples":[10,10,10,20,20,20]}
+- pharmacy_batch: {"sku":"DEMO-SKU","batch":"DEMO-BATCH","expiry":"2027-12-31","quantity":100,"dailyUse":5,"recall":false}
+- exposure: {"site":"DEMO-SITE","date":"2026-12-01","pm25":30,"temperatureC":32,"humidity":60,"subject":"environment"}
+- occupational: {"site":"DEMO-SITE","worker":"DEMO-WORKER","date":"2026-12-01","category":"fictional heat exposure review"}
+- emergency_drill: {"site":"DEMO-SITE"}
+- organization: {"name":"DEMO-HOSPITAL","edition":"enterprise","branch":"DEMO-BRANCH"}
+- wearable: {"patientId":"local synthetic patient UUID","source":"healthkit_fixture","date":"2026-12-01","quality":0.9,"samples":10}
+
+Equipment statistics are an illustrative anomaly screen, not validated predictive maintenance or RUL. Pharmacy estimates are deterministic, not dispensing decisions. Emergency drills are local only, no delivery or dispatch. Organization records do not create tenants or subscriptions. Wearable records are fixture provenance only, not native synchronization. Exposure and occupational records are descriptive only. Digital twin is historical visualization, not a physiological simulation. Command centre counts current beds/queues and up to 100 recent advanced records. No staff optimization or live clinical use.

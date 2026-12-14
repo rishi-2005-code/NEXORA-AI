@@ -53,6 +53,16 @@ async function refresh(){
     }
     if(is('admin','clinician','radiology'))form('DICOMweb sandbox study lookup','interop/dicom/qido',[['StudyInstanceUID',field('studyInstanceUid')],['I confirm an authorized synthetic sandbox study',confirmSynthetic()]],x=>({studyInstanceUid:x.studyInstanceUid,synthetic:x.confirmSynthetic==='on',consent:x.confirmSynthetic==='on'}),true);
   }
+  const advancedKinds=[...(is('admin','operations')?['equipment','exposure','occupational','emergency_drill']:[]),...(is('admin','pharmacist')?['pharmacy_batch']:[]),...(is('admin')?['organization']:[]),...(is('admin','clinician','nurse')?['wearable']:[])];
+  if(advancedKinds.length){
+    form('Save advanced fictional record (see docs/advanced-workstreams.md)','advanced/save',[['Kind',choice('kind',advancedKinds.map(k=>[k,k]))],['DEMO reference',field('ref')],['JSON data',Object.assign(el('textarea'),{name:'data',rows:6,required:true})]],x=>({kind:x.kind,ref:x.ref,data:JSON.parse(x.data),synthetic:true}),true);
+    form('List advanced records','advanced/list',[['Kind',choice('kind',advancedKinds.map(k=>[k,k]))]],x=>x,true);
+  }
+  if(is('admin','operations')){
+    d.commandCentre=await api('advanced/dashboard');
+    form('Advance emergency drill only (no delivery)','advanced/drill',[['Drill ID',field('id')],['State',choice('state',['cancelled','acknowledged','escalated','closed'].map(x=>[x,x]))]],x=>x,true);
+  }
+  if(is('admin','clinician','nurse'))form('Historical patient digital twin (no prediction)','advanced/timeline',[['Patient',choice('patientId',d.patients.map(p=>[p.id,p.alias]))]],x=>x,true);
   form('Operational knowledge search (no medical advice)','knowledge',[['Synthetic question',field('query')]],x=>x,true);
   if(is('admin','operations'))form('Create bed','beds',[['Label',field('label')]]);
   if(is('admin','operations','nurse')){
