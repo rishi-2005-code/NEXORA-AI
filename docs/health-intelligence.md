@@ -32,3 +32,7 @@ AI graph extraction uses the existing HealthReview endpoint with mode=graph, req
 Explicit encrypted device save uses IndexedDB with an account-scoped key and encrypted owner binding, reusing AES-GCM/PBKDF2. Workspace exports now also include external opinion notes. These are optional, not automatic, and there is no cloud synchronization. Browser data deletion removes local copies; retain an encrypted file backup. The passphrase is not persisted.
 
 The GitHub Actions workflow includes both unit tests and a production build. Verify the Base44 backend, IndexedDB on supported devices, AI responses, mobile behavior and clinical limitations before production use.
+
+## Independent AI migration (supersedes legacy HealthReview deployment instructions)
+
+OpenAI review and graph extraction are now available at the independent /modules?mode=review interface. Use only fictional notes. Select records and copy the payload with explicit consent, paste into the independent review, and download the result JSON for import into the original workspace with the same record selection. The legacy HealthReview function returns 410 when deployed. The original local workspace still uses the legacy shell identity for encrypted device storage. No real patient data or clinical decisions; no live API validation yet.

@@ -9,3 +9,5 @@ Evaluation: unit tests cover no-match abstention, expected record retrieval and 
 ## Independent OpenAI chat preview
 
 A separate text-only human/pet information interface uses the OpenAI Responses API and a configurable model (default chat-latest). It requires explicit synthetic-case consent, independent authentication, bounded history and outputs, and has no Base44 fallback. The assistant is instructed not to diagnose, prescribe or certify safety. Prompt instructions are not a clinical safety guarantee. Tests mock the provider; no live response or clinical outcome has been validated. Real health information must not be submitted to this preview.
+
+AYUSH provides educational context only; snakebite AI is restricted to exact reported facts for fictional handoff, with fixed WHO emergency guidance separate from the model. Health review validates source IDs and exact graph quotes; the three perspectives use the same configured OpenAI model, not independent medical experts. No clinical effectiveness established.

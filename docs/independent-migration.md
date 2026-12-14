@@ -27,3 +27,5 @@ This document maps the requested industrial review to the new independent previe
 5. Remove SDK, plugin, Base44 media and deployment variables only when all required features work without Base44. Release only after signed clinical, operational and security acceptance.
 
 Human/pet Consult migration: the legacy route now points to the separate independently authenticated OpenAI-only text chat. The old AiTriage handler is retired in code. Live configuration/deployment and clinical validation remain outstanding. Ayush, Snakebite and HealthReview still use legacy Base44 integrations.
+
+AYUSH, snakebite and HealthReview AI endpoints now use the independent OpenAI gateway. The legacy endpoints are retired in code. AYUSH diary and snakebite facility/photo features have not been migrated; the health-intelligence local tools can exchange fictional review JSON manually. Legacy shell authentication is still Base44.

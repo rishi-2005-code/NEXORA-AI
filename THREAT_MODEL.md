@@ -18,3 +18,5 @@ Scope: independent Node HTTP service, SQLite database, browser workspace, simula
 Report privately per SECURITY.md. Do not use this threat model as a security certification.
 
 OpenAI chat boundary: server-only key, authenticated same-origin requests, bounded history/output, per-user in-memory rate limits and explicit synthetic-data consent. Provider request failures fail closed. Residual risks: model errors, provider retention, non-distributed quota, no production privacy/clinical assessment. No real health data in this preview.
+
+The three migrated modules use the shared server-side OpenAI gateway and rate limit. Structured outputs are additionally checked against input records. Untrusted result JSON imported into the legacy UI is bounded and checked; IDs do not cryptographically bind a result to source text, so users must verify against the original selection. Synthetic use only.
