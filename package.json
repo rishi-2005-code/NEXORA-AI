@@ -12,7 +12,7 @@
     "test": "node --test tests/*.test.mjs",
     "preview": "vite preview",
     "independent:start": "node independent/server.mjs",
-    "independent:test": "node --test independent/core.test.mjs"
+    "independent:test": "node --test independent/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^7.0.0",

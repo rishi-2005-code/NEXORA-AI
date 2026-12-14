@@ -25,3 +25,5 @@ This document maps the requested industrial review to the new independent previe
 3. Use a documented migration window and encrypted, access-controlled export/import for authorized production data only after legal and security review. Reconcile every failed row; do not silently drop records.
 4. Maintain a rollback plan and validate backup restoration in a separate environment. Do not simultaneously accept writes in two backends without a reconciliation strategy.
 5. Remove SDK, plugin, Base44 media and deployment variables only when all required features work without Base44. Release only after signed clinical, operational and security acceptance.
+
+Human/pet Consult migration: the legacy route now points to the separate independently authenticated OpenAI-only text chat. The old AiTriage handler is retired in code. Live configuration/deployment and clinical validation remain outstanding. Ayush, Snakebite and HealthReview still use legacy Base44 integrations.

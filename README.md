@@ -185,3 +185,7 @@ Notes:
 ## Healthcare enterprise workspace
 
 NEXORA includes an optional hospital-facing workspace at `/enterprise`, with organization-scoped patient workflows, staff roles, appointment coordination, clinician review queues, pharmacy verification, integration/device registries, operational analytics and governance tools. See [Healthcare Enterprise Suite](docs/healthcare-enterprise.md) for the FHIR R4 exchange gateway, signed device ingestion, medication terminology/safety adapters, PACS metadata search, telehealth and dispatch adapter contracts, required backend secrets, and the deployment/security acceptance checklist. Several integrations still require partner credentials, external services and formal validation.
+
+### OpenAI-only consultation migration
+
+Human and pet consultation now link to the [independent chat](independent/README.md#openai-only-human-and-pet-chat) on this branch. Set the backend `OPENAI_API_KEY` and optional `OPENAI_MODEL`, plus the legacy frontend `VITE_NEXORA_INDEPENDENT_URL` to the independent HTTPS origin. No Base44 fallback for Consult. Legacy Ayush, Snakebite and HealthReview still require migration. Synthetic-data preview only; not deployed by this change.

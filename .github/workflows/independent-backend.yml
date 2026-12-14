@@ -15,4 +15,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --check independent/public/app.js
-      - run: node --test independent/core.test.mjs
+      - run: node --check independent/public/chat.js
+      - run: node --test independent/*.test.mjs

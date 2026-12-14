@@ -3,10 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { openStore, requireThat, HttpError } from './core.mjs';
 import { searchKnowledge } from './knowledge.mjs';
+import { createMedicalChat } from './medical-chat.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
-export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={}){
+export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat()}={}){
   const attempts=new Map();
+  const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
   const token=req=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('nexora_session='))?.slice(15);
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
@@ -28,8 +30,8 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={
     res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     try{
       const path=new URL(req.url,origin).pathname;
-      if(req.method==='GET'&&['/','/app.js','/style.css'].includes(path)){
-        const name=path==='/'?'index.html':path.slice(1);
+      if(req.method==='GET'&&['/','/app.js','/style.css','/chat','/chat.js'].includes(path)){
+        const name=path==='/'?'index.html':path==='/chat'?'chat.html':path.slice(1);
         const content=await readFile(new URL(name,publicRoot));
         res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
       }
@@ -49,6 +51,16 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={
       if(req.method==='GET'&&path==='/api/me')return send(res,200,actor);
       if(req.method==='GET'&&path==='/api/workspace')return send(res,200,store.snapshot(actor));
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
+      if(req.method==='POST'&&path==='/api/medical/chat'){
+        const time=Date.now();for(const [k,v] of chatAttempts)if(time-v.start>=60000)chatAttempts.delete(k);
+        const bucket=chatAttempts.get(actor.id)||{start:time,count:0};
+        requireThat(bucket.count<6&&!activeChats.has(actor.id),429,'Chat rate limit reached.');
+        requireThat(activeChats.size<8,503,'Chat capacity reached.');
+        const b=await parse(req);
+        requireThat(!activeChats.has(actor.id)&&activeChats.size<8&&bucket.count<6,429,'Chat rate limit reached.');
+        bucket.count++;chatAttempts.set(actor.id,bucket);activeChats.add(actor.id);
+        try{return send(res,200,await medicalChat(b));}finally{activeChats.delete(actor.id);}
+      }
       if(req.method==='POST'&&path==='/api/knowledge'){const b=await parse(req);requireThat(typeof b.query==='string'&&b.query.length<=200,400,'Invalid query');return send(res,200,await searchKnowledge(b.query,{model:process.env.NEXORA_OLLAMA_MODEL||''}));}
       if(req.method==='POST'&&Object.hasOwn(actions,path))return send(res,200,store[actions[path]](actor,await parse(req)));
       return send(res,404,{error:'Not implemented'});

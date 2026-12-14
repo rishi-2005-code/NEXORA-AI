@@ -36,3 +36,18 @@ The administrator UI can dry-run and import the fixture in fixtures/demo.json. O
 The OPD queue records waiting, in-service and completed states. The dashboard shows active counts and the median observed wait over the last 24 hours where samples exist. It is descriptive operations reporting, not clinical priority assignment or a prediction of an individual's waiting time.
 
 Convenience commands: npm run independent:start, npm run independent:test. No npm install is necessary for those commands.
+
+## OpenAI-only human and pet chat
+
+Create an OpenAI project API key at https://platform.openai.com/api-keys and configure API billing. The API is billed separately from ChatGPT subscriptions. Use a server-side environment variable; never place the secret in VITE_ variables, browser code or GitHub commits.
+
+```sh
+read -s OPENAI_API_KEY
+export OPENAI_API_KEY
+export OPENAI_MODEL=chat-latest
+npm run independent:start
+```
+
+Open http://127.0.0.1:8080/chat and sign in with your independent synthetic staff account (provision it using the instructions above). Choose human or pet mode. The server uses only https://api.openai.com/v1/responses for this chat and never falls back to Base44 or Ollama. OPENAI_MODEL is configurable for the model your API project can access. No key is required for the other independent workspace operations. The legacy React Consult route can link to this service via VITE_NEXORA_INDEPENDENT_URL (HTTPS in production, loopback HTTP in development). The legacy AiTriage function returns 410 when the updated function is deployed. No API key was supplied or live OpenAI call validated by CI.
+
+The independent chat is text-only and explicitly limited to synthetic scenarios. History stays in page memory and up to eight previous messages are transmitted to OpenAI when the user consents. No NEXORA database chat persistence or file uploads; store:false is not a guarantee of zero provider retention. Separate independent authentication is required. Do not use for real patient data or clinical decisions; review applicable privacy agreements, data handling, clinical safety and platform policies before production. Legacy Ayush, Snakebite and HealthReview features are separate and still use Base44; these are not migrated by this change.

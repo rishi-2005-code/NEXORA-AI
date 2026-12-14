@@ -16,3 +16,5 @@ Scope: independent Node HTTP service, SQLite database, browser workspace, simula
 | Migration corruption | Synthetic fixture dry run, transaction, idempotency and conflict tests | Real export reconciliation, verified identity mapping and rollback plan required |
 
 Report privately per SECURITY.md. Do not use this threat model as a security certification.
+
+OpenAI chat boundary: server-only key, authenticated same-origin requests, bounded history/output, per-user in-memory rate limits and explicit synthetic-data consent. Provider request failures fail closed. Residual risks: model errors, provider retention, non-distributed quota, no production privacy/clinical assessment. No real health data in this preview.
