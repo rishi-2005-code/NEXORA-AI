@@ -38,6 +38,10 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
     res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     try{
       const path=new URL(req.url,origin).pathname;
+      if(req.method==='GET'&&['/app/manifest.webmanifest','/app/icon.svg'].includes(path)){
+        const file=path.endsWith('.svg')?'icon.svg':'manifest.webmanifest';
+        const content=await readFile(new URL(file,publicRoot));res.writeHead(200,{'Content-Type':file.endsWith('.svg')?'image/svg+xml':'application/manifest+json','Cache-Control':'no-store'});return res.end(content);
+      }
       if(req.method==='GET'&&(path==='/app'||path.startsWith('/app/'))){
         const isAsset=/^\/app\/assets\/[A-Za-z0-9_.-]+$/.test(path);
         const relative=isAsset?path.slice(5):'index.html';

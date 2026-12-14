@@ -36,3 +36,8 @@ base44/.app.jsonc
 *.sqlite-shm
 *.sqlite-wal
 *.sqlite-journal
+
+mobile-dist/
+capacitor.config.json
+android/
+ios/

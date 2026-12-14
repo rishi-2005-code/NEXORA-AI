@@ -25,3 +25,12 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: node independent/react-smoke.mjs
+
+      - name: Verify mobile launcher build
+        env:
+          VITE_NEXORA_ORIGIN: https://nexora.example.test
+        run: |
+          npm install --no-audit --no-fund --no-save @capacitor/browser@7
+          node mobile/configure.mjs
+          npx vite build --config mobile/vite.config.mjs
+          test -f mobile-dist/index.html

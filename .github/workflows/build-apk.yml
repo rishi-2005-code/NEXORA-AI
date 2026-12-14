@@ -3,12 +3,8 @@ name: Build NEXORA-AI APK
 on:
   workflow_dispatch:
     inputs:
-      base44_url:
-        description: Published Base44 app URL (https://...)
-        required: true
-        type: string
-      base44_app_id:
-        description: Base44 app ID (not an API key or access token)
+      nexora_origin:
+        description: Independent NEXORA HTTPS origin (synthetic staging only)
         required: true
         type: string
 
@@ -20,8 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      VITE_BASE44_APP_BASE_URL: ${{ inputs.base44_url }}
-      VITE_BASE44_APP_ID: ${{ inputs.base44_app_id }}
+      VITE_NEXORA_ORIGIN: ${{ inputs.nexora_origin }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -54,27 +49,14 @@ jobs:
       - name: Install project dependencies
         run: |
           npm install --no-audit --no-fund
-          npm install --no-audit --no-fund --save-exact @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-      - name: Configure Android frontend
-        run: |
-          node --input-type=module <<'JS'
-          import fs from 'node:fs';
-          const url = new URL(process.env.VITE_BASE44_APP_BASE_URL);
-          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
-            throw new Error('Use the published HTTPS app origin, with no path or token.');
-          }
-          if (!/^[a-f0-9]{24}$/i.test(process.env.VITE_BASE44_APP_ID || '')) throw new Error('Base44 app ID is required.');
-          fs.writeFileSync('capacitor.config.json', JSON.stringify({
-            appId: 'com.nexora.ai',
-            appName: 'NEXORA AI',
-            webDir: 'dist'
-          }, null, 2));
-          JS
-      - name: Build React and generate Android project
+          npm install --no-audit --no-fund --save-exact @capacitor/core@7 @capacitor/cli@7 @capacitor/browser@7 @capacitor/android@7
+      - name: Configure independent mobile launcher
+        run: node mobile/configure.mjs
+      - name: Build bundled launcher and generate Android project
         run: |
           npm test
-          npm run build
-          test -f dist/index.html
+          npx vite build --config mobile/vite.config.mjs
+          test -f mobile-dist/index.html
           npx cap add android
           npx cap sync android
       - name: Compile debug APK
