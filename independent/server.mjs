@@ -1,0 +1,65 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { openStore, requireThat, HttpError } from './core.mjs';
+
+const publicRoot = new URL('./public/',import.meta.url);
+export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={}){
+  const attempts=new Map();
+  const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
+  const token=req=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('nexora_session='))?.slice(15);
+  const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
+  const parse=async req=>{
+    requireThat(req.headers['content-type']?.split(';')[0]==='application/json',415,'JSON required');
+    let size=0;const chunks=[];for await(const part of req){size+=part.length;requireThat(size<=32768,413,'Request too large');chunks.push(part);}
+    let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new HttpError(400,'Invalid JSON');}
+    requireThat(b&&typeof b==='object'&&!Array.isArray(b),400,'JSON object required');return b;
+  };
+  const actions={
+    '/api/patients':'addPatient','/api/beds':'addBed','/api/admissions':'admit','/api/discharge':'discharge',
+    '/api/consent':'setConsent','/api/vitals':'addVital','/api/incidents':'addIncident','/api/incidents/advance':'advanceIncident','/api/inventory':'saveStock'
+  };
+  return createServer(async(req,res)=>{
+    res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    try{
+      const path=new URL(req.url,origin).pathname;
+      if(req.method==='GET'&&['/','/app.js','/style.css'].includes(path)){
+        const name=path==='/'?'index.html':path.slice(1);
+        const content=await readFile(new URL(name,publicRoot));
+        res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
+      }
+      if(req.method==='GET'&&path==='/healthz'){store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:'independent-demo'});}
+      if(req.method==='POST')requireThat(req.headers.origin===origin,403,'Origin rejected');
+      if(req.method==='POST'&&path==='/api/login'){
+        const ip=req.socket.remoteAddress||'unknown', time=Date.now();
+        for(const [k,v] of attempts)if(time-v.start>60000)attempts.delete(k);
+        const a=attempts.get(ip)||{start:time,count:0};a.count++;attempts.set(ip,a);
+        requireThat(a.count<=8,429,'Too many sign-in attempts');
+        const b=await parse(req), session=store.login(b.email,b.password);
+        res.setHeader('Set-Cookie',cookie(session,28800));return send(res,200,{ok:true});
+      }
+      if(req.method==='POST'&&path==='/api/logout'){store.logout(token(req));res.setHeader('Set-Cookie',cookie('',0));return send(res,200,{ok:true});}
+      const actor=store.actor(token(req));
+      if(req.method==='GET'&&path==='/api/me')return send(res,200,actor);
+      if(req.method==='GET'&&path==='/api/workspace')return send(res,200,store.snapshot(actor));
+      if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
+      if(req.method==='POST'&&Object.hasOwn(actions,path))return send(res,200,store[actions[path]](actor,await parse(req)));
+      return send(res,404,{error:'Not implemented'});
+    }catch(e){
+      const status=e instanceof HttpError?e.status:String(e.code||'').startsWith('ERR_SQLITE_CONSTRAINT')?409:500;
+      return send(res,status,{error:status===500?'Internal error':status===409?'Conflicting record':e.message});
+    }
+  });
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  const store=openStore(process.env.NEXORA_DB||'nexora-demo.sqlite');
+  if(process.argv[2]==='create-user'){
+    const {NEXORA_ORG:org,NEXORA_EMAIL:email,NEXORA_PASSWORD:password,NEXORA_ROLE:role='admin'}=process.env;
+    store.createUser({org,email,password,role});console.log('Account created');store.db.close();
+  }else{
+    const port=Number(process.env.PORT||8080),origin=process.env.NEXORA_ORIGIN||'http://127.0.0.1:'+port;
+    const server=makeServer(store,{origin,secure:origin.startsWith('https:')});
+    server.listen(port,process.env.NEXORA_HOST||'127.0.0.1',()=>console.log('Independent synthetic-data workspace listening on '+port));
+  }
+}
