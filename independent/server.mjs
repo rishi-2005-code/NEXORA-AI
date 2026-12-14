@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { hospitalInbox,createExchange } from './interoperability.mjs';
 import { createEvidenceReview,medicationReconciliation } from './evidence-review.mjs';
 import { advancedOperations } from './advanced-operations.mjs';
+import { createAuditAnchor,verifyAuditAnchor } from './audit-anchor.mjs';
+import { createMetrics,metricsAuthorized,openReadinessPool } from './observability.mjs';
+import { preflightIndiaDocument,smartDiscovery } from './india-interop.mjs';
 import { createPartnerSandbox } from './partner-sandbox.mjs';
 import { createDeliveryOtp } from './delivery-otp.mjs';
 import { googleFlow } from './google-auth.mjs';
@@ -15,9 +18,10 @@ import { createMedicalChat } from './medical-chat.mjs';
 import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
-export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={}}={}){
+export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={},readiness=null,metricsToken=process.env.NEXORA_METRICS_TOKEN}={}){
   const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store);
   const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
+  const metrics=createMetrics();
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
@@ -39,6 +43,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
     '/api/consent':'setConsent','/api/vitals':'addVital','/api/incidents':'addIncident','/api/incidents/advance':'advanceIncident','/api/inventory':'saveStock','/api/devices':'registerDevice','/api/devices/disable':'disableDevice','/api/fhir/export':'exportFhir','/api/migration/fixture':'importFixture','/api/queue':'createQueue','/api/queue/advance':'advanceQueue'
   };
   return createServer(async(req,res)=>{
+    const started=performance.now();res.once('finish',()=>metrics.observe(res.statusCode,performance.now()-started));
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
     if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
@@ -63,6 +68,8 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         const content=await readFile(new URL(name,publicRoot));
         res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
       }
+      if(req.method==='GET'&&path==='/metrics'){requireThat(metricsAuthorized(req.headers.authorization,metricsToken),404,'Not found');res.writeHead(200,{'Content-Type':'text/plain; version=0.0.4','Cache-Control':'no-store'});return res.end(metrics.render());}
+      if(req.method==='GET'&&path==='/readyz'){try{const ok=readiness?await readiness.check():Boolean(store.db.prepare('SELECT 1').get());return send(res,ok?200:503,{ready:ok});}catch{return send(res,503,{ready:false});}}
       if(req.method==='GET'&&path==='/healthz'){store.db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:'independent-demo'});}
       if(req.method==='GET'&&path==='/api/snakebite/first-aid')return send(res,200,SNAKE_GUIDANCE);
       if(req.method==='POST'&&path==='/api/device/readings')return send(res,200,store.ingestDevice(await readJsonBody(req),req.headers['x-nexora-timestamp'],req.headers['x-nexora-signature']));
@@ -91,10 +98,14 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       const personalActions={'/api/personal/list':'list','/api/personal/create':'create','/api/personal/update':'update','/api/personal/delete':'remove','/api/personal/import':'importMine'};
       if(req.method==='POST'&&Object.hasOwn(personalActions,path))return send(res,200,personal[personalActions[path]](actor,await parse(req)));
       if(req.method==='GET'&&path==='/api/workspace')return send(res,200,{...store.snapshot(actor),...hospital.snapshot(actor)});
+      if(req.method==='POST'&&path==='/api/audit/anchor')return send(res,200,createAuditAnchor(store,actor,process.env.NEXORA_AUDIT_ANCHOR_KEY));
+      if(req.method==='POST'&&path==='/api/audit/anchor/verify')return send(res,200,{valid:verifyAuditAnchor(store,actor,await parse(req),process.env.NEXORA_AUDIT_ANCHOR_KEY)});
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
       if(req.method==='GET'&&path==='/api/advanced/dashboard')return send(res,200,advanced.dashboard(actor));
       const advancedRoutes={'/api/advanced/save':'save','/api/advanced/list':'list','/api/advanced/drill':'drill','/api/advanced/timeline':'timeline'};
       if(req.method==='POST'&&Object.hasOwn(advancedRoutes,path))return send(res,200,advanced[advancedRoutes[path]](actor,await parse(req)));
+      if(req.method==='POST'&&path==='/api/interop/india/preflight')return send(res,200,preflightIndiaDocument(actor,await parse(req)));
+      if(req.method==='POST'&&path==='/api/interop/smart/discover')return send(res,200,await smartDiscovery(actor,await parse(req)));
       if(req.method==='GET'&&path==='/api/interop/inbox')return send(res,200,inbox.list(actor));
       if(req.method==='POST'&&path==='/api/interop/stage')return send(res,200,inbox.stage(actor,await parse(req)));
       if(req.method==='POST'&&path==='/api/interop/review')return send(res,200,inbox.review(actor,await parse(req)));
@@ -142,7 +153,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   }else{
     const port=Number(process.env.PORT||8080),origin=process.env.NEXORA_ORIGIN||'http://127.0.0.1:'+port;
     if(process.env.NEXORA_LIVE_PATIENT_DATA==='1')throw Error('Live patient-data mode is not supported by this engineering preview');
-    const server=makeServer(store,{origin,secure:origin.startsWith('https:')});
+    const readiness=process.env.DATABASE_URL?await openReadinessPool(process.env.DATABASE_URL,{allowLocal:process.env.NEXORA_PG_LOCAL==='1'}):null;
+    const server=makeServer(store,{origin,secure:origin.startsWith('https:'),readiness});
+    server.once('close',()=>{readiness?.close().catch(()=>{});});
     server.requestTimeout=30000;server.headersTimeout=10000;server.keepAliveTimeout=5000;server.maxHeadersCount=64;
     server.listen(port,process.env.NEXORA_HOST||'127.0.0.1',()=>console.log('Independent synthetic-data workspace listening on '+port));
   }

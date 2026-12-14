@@ -67,6 +67,14 @@ async function refresh(){
   const aiConsent=()=>Object.assign(el('input'),{type:'checkbox',name:'confirm',required:true});
   form('Curated human health evidence (fictional question)','advanced/evidence',[['Question',field('query')],['I consent to fictional-data OpenAI processing',aiConsent()]],x=>({subject:'human',query:x.query,synthetic:x.confirm==='on',consent:x.confirm==='on'}),true);
   if(is('admin','clinician'))form('Extract draft from fictional transcript (no audio)','advanced/scribe',[['Transcript, one line per speaker turn',Object.assign(el('textarea'),{name:'lines',rows:8,required:true})],['I consent to fictional-data OpenAI processing',aiConsent()]],x=>({lines:x.lines.split('\n').map(s=>s.trim()).filter(Boolean),synthetic:x.confirm==='on',consent:x.confirm==='on'}),true);
+  if(is('admin','clinician')){
+    form('ABDM document structural preflight (not profile validation)','interop/india/preflight',[['Fictional bundle JSON',Object.assign(el('textarea'),{name:'bundle',rows:6,required:true})],['Confirm fictional authorized input',aiConsent()]],x=>({bundle:JSON.parse(x.bundle),synthetic:x.confirm==='on',consent:x.confirm==='on'}),true);
+    form('SMART on FHIR sandbox discovery','interop/smart/discover',[['Confirm authorized sandbox lookup',aiConsent()]],x=>({synthetic:x.confirm==='on',consent:x.confirm==='on'}),true);
+  }
+  if(is('admin')){
+    form('Generate signed audit checkpoint (save externally)','audit/anchor',[],()=>({}),true);
+    form('Verify external audit checkpoint','audit/anchor/verify',[['Checkpoint JSON',Object.assign(el('textarea'),{name:'anchor',rows:6,required:true})]],x=>JSON.parse(x.anchor),true);
+  }
   form('Operational knowledge search (no medical advice)','knowledge',[['Synthetic question',field('query')]],x=>x,true);
   if(is('admin','operations'))form('Create bed','beds',[['Label',field('label')]]);
   if(is('admin','operations','nurse')){

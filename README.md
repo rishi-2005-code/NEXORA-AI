@@ -197,3 +197,7 @@ Build with `npm install && npm run build`, start `npm run independent:start`, an
 ### Remaining migration staging
 
 PostgreSQL staging, linked Google sign-in, authenticator OTP, Base44-free mobile launcher builds, FHIR capability probe and HL7/DICOM previews have been added. See [clinical and security acceptance gates](docs/clinical-acceptance.md). Real Base44 data, native release builds and partner/clinical acceptance are not completed.
+
+### Advanced engineering workstreams
+
+See [advanced-workstreams](docs/advanced-workstreams.md) for command-centre metrics, equipment trend screening, pharmacy batches, emergency drills, historical patient timelines, One Health, occupational records, wearable fixture provenance, organization editions, curated evidence, transcript review, audit checkpointing and interoperability preflight. These are synthetic staging capabilities, not complete production implementations.
