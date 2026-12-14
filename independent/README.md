@@ -75,3 +75,5 @@ Fictional legacy-export converter: `node independent/legacy-fixture.mjs independ
 See docs/postgres-cutover.md, docs/independent-auth.md, docs/mobile-independent.md and docs/clinical-acceptance.md. The FHIR capability probe requires NEXORA_FHIR_SANDBOX_URL and NEXORA_FHIR_SANDBOX_TOKEN; it makes a read-only metadata request to the configured HTTPS endpoint. HL7 ORU and DICOM JSON metadata previews are local parsers only. No real clinical exchange or patient data. Never commit provider secrets.
 
 The root Dockerfile includes the built React app. See `compose.staging.yml` and docs/postgres-cutover.md for isolated local staging. The export reconciliation and synthetic clinical evaluation commands are described in docs/clinical-acceptance.md; neither transfers live records nor substitutes for clinical review.
+
+Email/SMS member sign-in is now available through configured Resend/Twilio providers; see docs/independent-auth.md. The hospital integration inbox, FHIR sandbox transaction and DICOMweb QIDO lookup are described in docs/hospital-interoperability.md. Use synthetic test data only.

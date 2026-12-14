@@ -35,3 +35,5 @@ React cutover: independent cookie login, CLI password reset, private personal-re
 ## Pending-task implementation update
 
 PostgreSQL staging runtime, authenticator TOTP, prelinked Google OIDC, independent mobile launcher builds, web manifest, FHIR capability probe, HL7 and DICOM metadata previews and security/clinical acceptance gates are added. No live Base44 export, actual partner exchange, signed app or clinical validation performed. See docs/postgres-cutover.md, docs/independent-auth.md, docs/mobile-independent.md and docs/clinical-acceptance.md.
+
+Email/SMS delivery OTP and expanded hospital interoperability staging are implemented. Live provider credentials, actual message delivery, clinical exchange, ABDM/NHCX and production conformance remain external acceptance tasks.

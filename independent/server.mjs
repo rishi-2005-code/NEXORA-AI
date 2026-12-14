@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { hospitalInbox,createExchange } from './interoperability.mjs';
 import { createPartnerSandbox } from './partner-sandbox.mjs';
 import { createDeliveryOtp } from './delivery-otp.mjs';
 import { googleFlow } from './google-auth.mjs';
@@ -12,9 +13,9 @@ import { createMedicalChat } from './medical-chat.mjs';
 import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
-export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),deliveryOptions={}}={}){
+export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),deliveryOptions={},exchangeOptions={}}={}){
   const personal=personalRecords(store.db), hospital=hospitalWorkflows(store);
-  const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions);
+  const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
@@ -89,6 +90,11 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&Object.hasOwn(personalActions,path))return send(res,200,personal[personalActions[path]](actor,await parse(req)));
       if(req.method==='GET'&&path==='/api/workspace')return send(res,200,{...store.snapshot(actor),...hospital.snapshot(actor)});
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
+      if(req.method==='GET'&&path==='/api/interop/inbox')return send(res,200,inbox.list(actor));
+      if(req.method==='POST'&&path==='/api/interop/stage')return send(res,200,inbox.stage(actor,await parse(req)));
+      if(req.method==='POST'&&path==='/api/interop/review')return send(res,200,inbox.review(actor,await parse(req)));
+      if(req.method==='POST'&&path==='/api/interop/fhir/transaction')return send(res,200,await exchange.transaction(actor,await parse(req)));
+      if(req.method==='POST'&&path==='/api/interop/dicom/qido')return send(res,200,await exchange.qido(actor,await parse(req)));
       const partnerActions={'/api/partners/fhir/capability':'capability','/api/partners/hl7/preview':'hl7','/api/partners/dicom/preview':'dicom'};
       if(req.method==='POST'&&Object.hasOwn(partnerActions,path))return send(res,200,await partners[partnerActions[path]](actor,await parse(req)));
       const hospitalActions={'/api/hospital/note':'createNote','/api/hospital/note/sign':'signNote','/api/hospital/diagnostic':'createDiagnostic','/api/hospital/diagnostic/advance':'advanceDiagnostic','/api/hospital/invoice':'createInvoice','/api/hospital/payment':'pay','/api/hospital/claim':'createClaim','/api/hospital/claim/advance':'advanceClaim'};

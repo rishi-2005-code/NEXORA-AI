@@ -19,6 +19,7 @@ async function refresh(){
   $('metrics').replaceChildren();$('forms').replaceChildren();$('records').replaceChildren();
   for(const [label,value] of [['Visible people/pets',d.patients.length],['Occupied beds (visible)',d.beds.filter(x=>x.admission_id).length],['Recorded incidents (visible)',d.incidents.length],['Stock plans (visible)',d.inventory.length]]){const a=el('article');a.append(el('h3',label),el('strong',String(value)));$('metrics').append(a);}
   const is=(...roles)=>roles.includes(me.role);
+  if(is('admin','clinician','lab','radiology'))d.interoperabilityInbox=await api('interop/inbox');
   const patients=()=>choice('patientId',d.patients.map(p=>[p.id,p.alias+' ('+p.subject+')']));
   if(is('admin','clinician','nurse')){
     form('Create synthetic patient','patients',[['Alias',field('alias')],['Subject',choice('subject',[['human','Human'],['pet','Pet']])]]);
@@ -39,6 +40,17 @@ async function refresh(){
     form('FHIR sandbox capability check','partners/fhir/capability',[],()=>({synthetic:true,consent:true}),true);
     form('Fictional HL7 observation preview','partners/hl7/preview',[['Fictional HL7 message',Object.assign(el('textarea'),{name:'message',rows:6,required:true})]],x=>({...x,synthetic:true,consent:true}),true);
     form('Fictional DICOM metadata preview','partners/dicom/preview',[['Fictional DICOM JSON metadata',Object.assign(el('textarea'),{name:'metadata',rows:6,required:true})]],x=>({metadata:JSON.parse(x.metadata),synthetic:true,consent:true}),true);
+  }
+  if(is('admin','clinician','lab','radiology')){
+    const kinds=is('admin','clinician')?['fhir','hl7','dicom']:is('lab')?['hl7']:['dicom'];
+    const patientPicker=is('lab','radiology')?field('patientId'):choice('patientId',d.patients.filter(p=>p.subject==='human').map(p=>[p.id,p.alias]));
+    form('Stage fictional partner message (data exchange consent required)','interop/stage',[['Patient ID',patientPicker],['Protocol',choice('kind',kinds.map(x=>[x,x]))],['FHIR bundle / HL7 text / DICOM JSON {sourceId,studies}',Object.assign(el('textarea'),{name:'payload',rows:7,required:true})]],x=>({patientId:x.patientId,kind:x.kind,synthetic:true,consent:true,...(x.kind==='hl7'?{message:x.payload}:x.kind==='fhir'?{bundle:JSON.parse(x.payload)}:(()=>{const p=JSON.parse(x.payload);return {sourceId:p.sourceId,studies:p.studies};})())}),true);
+    if(is('admin','clinician')){
+      const pending=d.interoperabilityInbox.filter(x=>x.state==='pending_review'&&x.created_by!==me.id);
+      form('Review staged exchange (not clinical import)','interop/review',[['Message',choice('id',pending.map(x=>[x.id,x.kind+' · '+x.source_id]))],['Decision',choice('decision',[['accepted','Accept staging record'],['rejected','Reject']])]]);
+      form('Send authored fictional FHIR transaction to configured sandbox','interop/fhir/transaction',[['DEMO run identifier',field('runId')]],x=>({...x,synthetic:true,consent:true}),true);
+    }
+    if(is('admin','clinician','radiology'))form('DICOMweb sandbox study lookup','interop/dicom/qido',[['StudyInstanceUID',field('studyInstanceUid')]],x=>({...x,synthetic:true,consent:true}),true);
   }
   form('Operational knowledge search (no medical advice)','knowledge',[['Synthetic question',field('query')]],x=>x,true);
   if(is('admin','operations'))form('Create bed','beds',[['Label',field('label')]]);
