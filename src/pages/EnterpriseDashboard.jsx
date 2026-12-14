@@ -216,7 +216,16 @@ export default function EnterpriseDashboard() {
         <div className="md:col-span-2"><Field label="Clinician notes / observed issue"><textarea rows="2" className={input} value={qualityForm.reviewer_notes} onChange={(e) => setQualityForm({ ...qualityForm, reviewer_notes: e.target.value })}/></Field></div>
         <div className="md:col-span-2"><button className={button} disabled={busy}>Save AI quality review</button></div>
       </form>
-      <div className="grid grid-cols-2 gap-3"><Stat label="Quality reviews logged" value={metrics.ai_quality_review_count ?? "—"} note="Human-entered evaluations" icon={ClipboardCheck}/><Stat label="Rejected / unsafe outputs" value={metrics.ai_outputs_rejected ?? "—"} note="Needs governance follow-up" icon={AlertTriangle} tone="red"/></div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Stat label="Quality reviews logged" value={metrics.ai_quality_review_count ?? "—"} note="Latest 100 records loaded" icon={ClipboardCheck}/>
+        <Stat label="Rejected / unsafe" value={metrics.ai_outputs_rejected ?? "—"} note="Review records loaded" icon={AlertTriangle} tone="red"/>
+        <Stat label="Clinician intervention rate" value={metrics.ai_quality_summary?.clinician_intervention_rate == null ? "—" : metrics.ai_quality_summary.clinician_intervention_rate + "%"} note="Edited, rejected or unsafe · 30 days" icon={Activity} tone="amber"/>
+        <Stat label="Unsafe observations" value={metrics.ai_quality_summary?.unsafe_count ?? "—"} note="Human-entered review label" icon={AlertTriangle} tone="red"/>
+      </div>
+      <p className="text-xs text-slate-500">30-day descriptive metrics from up to 100 recent human-entered reviews. These are not model accuracy, clinical effectiveness or a safety certification. Sample size: {metrics.ai_quality_summary?.sample_size ?? 0}.</p>
+      <Table headers={["Model", "Version", "Use case", "Reviews", "Edited", "Rejected", "Unsafe", "Intervention"]} empty="No model-level review data in this period.">
+        {(metrics.ai_quality_summary?.by_model || []).map((row) => <tr key={[row.model_name,row.model_version,row.use_case].join("|")}><Cell>{row.model_name}</Cell><Cell>{row.model_version}</Cell><Cell>{row.use_case}</Cell><Cell>{row.sample_size}</Cell><Cell>{row.edited}</Cell><Cell>{row.rejected}</Cell><Cell>{row.unsafe}</Cell><Cell>{row.clinician_intervention_rate == null ? "—" : row.clinician_intervention_rate + "%"}</Cell></tr>)}
+      </Table>
       <Table headers={["Model", "Version", "Use case", "Outcome", "Reviewed"]} empty="No AI quality reviews logged.">{data.ai_quality_reviews.map((x) => <tr key={x.id}><Cell>{x.model_name}</Cell><Cell>{x.model_version || "Not recorded"}</Cell><Cell>{x.use_case}</Cell><Cell><Badge tone={x.review_outcome === "unsafe" || x.review_outcome === "rejected" ? "red" : x.review_outcome === "edited" ? "amber" : "green"}>{x.review_outcome}</Badge></Cell><Cell>{x.reviewed_at ? new Date(x.reviewed_at).toLocaleDateString() : "—"}</Cell></tr>)}</Table>
     </section>
     <div className="grid gap-4 xl:grid-cols-2">

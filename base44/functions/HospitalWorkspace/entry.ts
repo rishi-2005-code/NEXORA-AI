@@ -1,3 +1,4 @@
+import { summarizeAIQualityReviews } from "../../../src/lib/aiQualityMetrics.mjs";
 import { summarizeIntegrationHealth } from "../../../src/lib/integrationHealth.mjs";
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 
@@ -119,6 +120,9 @@ export default async function(request) {
           active_consents: consents.filter((item) => item.status === 'active').length,
           ai_quality_review_count: aiQuality.length,
           ai_outputs_rejected: aiQuality.filter((item) => ['rejected', 'unsafe'].includes(item.review_outcome)).length,
+          ai_quality_summary: CLINICAL.includes(role)
+            ? summarizeAIQualityReviews(aiQuality, { windowDays: 30 })
+            : null,
           imaging_to_review: images.filter((item) => item.status === 'uploaded_for_review').length,
           integration_count: integrations.length,
           integration_health: ADMIN.includes(role) ? summarizeIntegrationHealth(integrationHealthEvents) : null
