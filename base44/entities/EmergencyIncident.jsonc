@@ -10,6 +10,10 @@
     "location_description": { "type": "string" },
     "notes": { "type": "string" },
     "status": { "type": "string", "enum": ["reported", "acknowledged", "responding", "resolved", "cancelled"], "default": "reported" },
+    "dispatch_status": { "type": "string", "enum": ["not_submitted", "submitted", "acknowledged", "failed"], "default": "not_submitted" },
+    "dispatch_reference": { "type": "string" },
+    "dispatch_provider": { "type": "string" },
+    "dispatch_submitted_at": { "type": "string", "format": "date-time" },
     "reported_by": { "type": "string" },
     "assigned_to": { "type": "string" },
     "resolved_at": { "type": "string", "format": "date-time" }
