@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 
 
 const initialData = { patients: [], appointments: [], consents: [], privacy_requests: [], ai_quality_reviews: [], reviews: [], integrations: [], devices: [], imaging: [], evidence: [], incidents: [], medication_orders: [], medication_safety_assessments: [], vitals: [], tasks: [], staff: [], audit_events: [], integration_health_events: [] };
-const roles = ["clinician", "nurse", "pharmacist", "operations", "analyst", "hospital_admin"];
+const roles = ["clinician", "nurse", "pharmacist", "operations", "analyst", "receptionist", "admissions_officer", "lab_technician", "radiologist", "billing_officer", "inventory_manager", "hospital_admin"];
 const input = "w-full rounded-xl border border-white/10 bg-[#091210] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500";
 const button = "inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40";
 const outline = "inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm text-slate-200 hover:bg-white/5 disabled:opacity-40";

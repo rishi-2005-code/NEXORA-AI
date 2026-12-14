@@ -1,0 +1,50 @@
+{
+  "name": "Bed",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string",
+      "required": true
+    },
+    "ward_id": {
+      "type": "string",
+      "required": true
+    },
+    "bed_code": {
+      "type": "string",
+      "required": true
+    },
+    "bed_type": {
+      "type": "string",
+      "enum": [
+        "general",
+        "icu",
+        "isolation",
+        "maternity",
+        "pediatric",
+        "other"
+      ],
+      "default": "general"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "available",
+        "occupied",
+        "cleaning",
+        "out_of_service"
+      ],
+      "default": "available"
+    },
+    "current_admission_id": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

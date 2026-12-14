@@ -5,7 +5,7 @@ import { summarizeAIQualityReviews } from "../../../src/lib/aiQualityMetrics.mjs
 import { summarizeIntegrationHealth } from "../../../src/lib/integrationHealth.mjs";
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 
-const ROLES = ['hospital_admin', 'clinician', 'nurse', 'pharmacist', 'operations', 'analyst'];
+const ROLES = ['hospital_admin', 'clinician', 'nurse', 'pharmacist', 'operations', 'analyst', 'receptionist', 'admissions_officer', 'lab_technician', 'radiologist', 'billing_officer', 'inventory_manager'];
 const ADMIN = ['hospital_admin'];
 const CLINICAL = ['hospital_admin', 'clinician'];
 const PATIENT_READ = ['hospital_admin', 'clinician', 'nurse'];
