@@ -27,3 +27,16 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: node independent/postgres.integration.mjs
+      - name: Restore synthetic database into a fresh database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -eu
+          docker exec "$PG_CONTAINER" pg_dump -U nexora -Fc nexora_test > "$RUNNER_TEMP/nexora-test.dump"
+          docker exec "$PG_CONTAINER" createdb -U nexora nexora_restore
+          docker exec -i "$PG_CONTAINER" pg_restore --exit-on-error -U nexora -d nexora_restore < "$RUNNER_TEMP/nexora-test.dump"
+          source_count=$(docker exec "$PG_CONTAINER" psql -U nexora -d nexora_test -Atc 'SELECT count(*) FROM audit')
+          restored_count=$(docker exec "$PG_CONTAINER" psql -U nexora -d nexora_restore -Atc 'SELECT count(*) FROM audit')
+          test "$source_count" -gt 0
+          test "$source_count" = "$restored_count"
+          rm "$RUNNER_TEMP/nexora-test.dump"

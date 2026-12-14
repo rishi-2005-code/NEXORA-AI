@@ -1,0 +1,22 @@
+name: Browser end-to-end
+on:
+  push:
+    paths: ['independent/**','src/**','package.json','.github/workflows/browser-e2e.yml']
+  pull_request:
+    paths: ['independent/**','src/**','package.json','.github/workflows/browser-e2e.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --no-audit --no-fund playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: node independent/browser-e2e.mjs

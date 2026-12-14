@@ -6,6 +6,7 @@ import { advancedOperations } from './advanced-operations.mjs';
 import { createAuditAnchor,verifyAuditAnchor } from './audit-anchor.mjs';
 import { createMetrics,metricsAuthorized,openReadinessPool } from './observability.mjs';
 import { preflightIndiaDocument,smartDiscovery } from './india-interop.mjs';
+import { openRedisLimiter } from './redis-limits.mjs';
 import { createPartnerSandbox } from './partner-sandbox.mjs';
 import { createDeliveryOtp } from './delivery-otp.mjs';
 import { googleFlow } from './google-auth.mjs';
@@ -18,7 +19,7 @@ import { createMedicalChat } from './medical-chat.mjs';
 import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
-export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={},readiness=null,metricsToken=process.env.NEXORA_METRICS_TOKEN}={}){
+export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={},readiness=null,metricsToken=process.env.NEXORA_METRICS_TOKEN,distributedLimiter=null}={}){
   const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store);
   const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
   const metrics=createMetrics();
@@ -75,6 +76,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&path==='/api/device/readings')return send(res,200,store.ingestDevice(await readJsonBody(req),req.headers['x-nexora-timestamp'],req.headers['x-nexora-signature']));
       if(req.method==='POST')requireThat(req.headers.origin===origin,403,'Origin rejected');
       if(req.method==='GET'&&path==='/api/auth/options')return send(res,200,{google:google.enabled,delivery:delivery.options()});
+      if(req.method==='POST'&&['/api/login','/api/auth/delivery/start'].includes(path)&&distributedLimiter)await distributedLimiter.check('login',req.socket.remoteAddress||'unknown',8,60000);
       if(req.method==='POST'&&path==='/api/auth/delivery/start'){
         const ip=req.socket.remoteAddress||'unknown',time=Date.now();for(const [k,v] of attempts)if(time-v.start>60000)attempts.delete(k);const bucket=attempts.get(ip)||{start:time,count:0};bucket.count++;attempts.set(ip,bucket);requireThat(bucket.count<=8,429,'Too many sign-in attempts');
         return send(res,200,await delivery.start(await parse(req)));
@@ -118,6 +120,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&path==='/api/advanced/medication-reconcile'){requireThat(['admin','clinician','pharmacist'].includes(actor.role),403,'Clinical role required');return send(res,200,medicationReconciliation(await parse(req)));}
       const aiRoutes={'/api/advanced/evidence':b=>evidenceReview.evidence(actor,b),'/api/advanced/scribe':b=>evidenceReview.scribe(actor,b),'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
       if(req.method==='POST'&&Object.hasOwn(aiRoutes,path)){
+        if(distributedLimiter)await distributedLimiter.check('ai',actor.id,6,60000);
         const time=Date.now();for(const [k,v] of chatAttempts)if(time-v.start>=60000)chatAttempts.delete(k);
         const bucket=chatAttempts.get(actor.id)||{start:time,count:0};
         requireThat(bucket.count<6&&!activeChats.has(actor.id),429,'Chat rate limit reached.');
@@ -154,8 +157,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     const port=Number(process.env.PORT||8080),origin=process.env.NEXORA_ORIGIN||'http://127.0.0.1:'+port;
     if(process.env.NEXORA_LIVE_PATIENT_DATA==='1')throw Error('Live patient-data mode is not supported by this engineering preview');
     const readiness=process.env.DATABASE_URL?await openReadinessPool(process.env.DATABASE_URL,{allowLocal:process.env.NEXORA_PG_LOCAL==='1'}):null;
-    const server=makeServer(store,{origin,secure:origin.startsWith('https:'),readiness});
-    server.once('close',()=>{readiness?.close().catch(()=>{});});
+    const distributedLimiter=process.env.REDIS_URL?await openRedisLimiter(process.env.REDIS_URL,{allowLocal:process.env.NEXORA_REDIS_LOCAL==='1'}):null;
+    const server=makeServer(store,{origin,secure:origin.startsWith('https:'),readiness,distributedLimiter});
+    server.once('close',()=>{readiness?.close().catch(()=>{});distributedLimiter?.close().catch(()=>{});});
     server.requestTimeout=30000;server.headersTimeout=10000;server.keepAliveTimeout=5000;server.maxHeadersCount=64;
     server.listen(port,process.env.NEXORA_HOST||'127.0.0.1',()=>console.log('Independent synthetic-data workspace listening on '+port));
   }

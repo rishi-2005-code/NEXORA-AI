@@ -6,6 +6,8 @@ import {personalRecords} from './personal-records.mjs';
 import {hospitalWorkflows} from './hospital-workflows.mjs';
 import {createDeliveryOtp} from './delivery-otp.mjs';
 import {hospitalInbox} from './interoperability.mjs';
+import {advancedOperations} from './advanced-operations.mjs';
+import {openReadinessPool} from './observability.mjs';
 assert.ok(process.env.DATABASE_URL,'Dedicated test DATABASE_URL required');
 const db=openPostgres(process.env.DATABASE_URL,{allowLocal:true}),s=openStore(':memory:',db);
 try{
@@ -37,6 +39,8 @@ try{
  const item=inbox.stage(a,staged);assert.equal(inbox.stage(a,staged).duplicate,true);
  assert.equal(inbox.review(reviewer,{id:item.id,decision:'accepted'}).state,'accepted');
  assert.equal(inbox.list(a)[0].state,'accepted');
+ const advanced=advancedOperations(s);advanced.save(a,{synthetic:true,kind:'equipment',ref:'DEMO-PUMP',data:{asset:'DEMO-PUMP',metric:'vibration',unit:'mm/s',samples:[10,10,10,20,20,20]}});assert.equal(advanced.dashboard(a).equipmentFlags,1);
+ const readiness=await openReadinessPool(process.env.DATABASE_URL,{allowLocal:true});try{assert.equal(await readiness.check(),true);}finally{await readiness.close();}
  s.discharge(a,ad);assert.equal(s.verifyAudit(a),true);
  console.log('PostgreSQL end-to-end store integration passed');
 }finally{db.close();}
