@@ -193,3 +193,7 @@ Human and pet consultation now link to the [independent chat](independent/README
 ### React application independent cutover
 
 Build with `npm install && npm run build`, start `npm run independent:start`, and open `/app/` on the independent server (port 8080 by default). Provision a synthetic account using the independent README. The React shell no longer uses the Base44 SDK or Vite plugin; personal records are owner-scoped and hospital operations use the independent workspace. Legacy native builds and some hospital/partner functions remain pending. See [cutover instructions](docs/react-cutover.md).
+
+### Remaining migration staging
+
+PostgreSQL staging, linked Google sign-in, authenticator OTP, Base44-free mobile launcher builds, FHIR capability probe and HL7/DICOM previews have been added. See [clinical and security acceptance gates](docs/clinical-acceptance.md). Real Base44 data, native release builds and partner/clinical acceptance are not completed.

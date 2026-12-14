@@ -69,3 +69,7 @@ Install frontend dependencies and build (`npm install`, `npm run build`), then s
 Hospital extensions: bed transfer, draft/sign notes, lab and radiology worklists with separate verification, integer-paise invoices, recorded payments and internal claim review. See docs/react-cutover.md. The CLI accepts lab, radiology and billing roles. No external clinical, payment or insurance service is invoked.
 
 Fictional legacy-export converter: `node independent/legacy-fixture.mjs independent/fixtures/legacy-personal.json /tmp/nexora-fixture.json`. Review the counts, then dry-run/import in `/app/migration`. Existing real Base44 exports require an authorized, protected migration and schema/identity reconciliation; this converter intentionally rejects live data.
+
+## Remaining migration staging
+
+See docs/postgres-cutover.md, docs/independent-auth.md, docs/mobile-independent.md and docs/clinical-acceptance.md. The FHIR capability probe requires NEXORA_FHIR_SANDBOX_URL and NEXORA_FHIR_SANDBOX_TOKEN; it makes a read-only metadata request to the configured HTTPS endpoint. HL7 ORU and DICOM JSON metadata previews are local parsers only. No real clinical exchange or patient data. Never commit provider secrets.

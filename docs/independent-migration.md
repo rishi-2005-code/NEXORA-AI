@@ -31,3 +31,7 @@ Human/pet Consult migration: the legacy route now points to the separate indepen
 AYUSH, snakebite and HealthReview AI endpoints now use the independent OpenAI gateway. The legacy endpoints are retired in code. AYUSH diary and snakebite facility/photo features have not been migrated; the health-intelligence local tools can exchange fictional review JSON manually. Legacy shell authentication is still Base44.
 
 React cutover: independent cookie login, CLI password reset, private personal-record APIs and transactional fictional import are implemented. The active React build no longer needs Base44 SDK/plugin. The hospital workspace now includes transfer, note signing, lab/radiology states, invoice/payment ledger and claim review. Existing production exports, identity reconciliation, complete HIS parity, MFA/SSO, native packaging and production validation are outstanding.
+
+## Pending-task implementation update
+
+PostgreSQL staging runtime, authenticator TOTP, prelinked Google OIDC, independent mobile launcher builds, web manifest, FHIR capability probe, HL7 and DICOM metadata previews and security/clinical acceptance gates are added. No live Base44 export, actual partner exchange, signed app or clinical validation performed. See docs/postgres-cutover.md, docs/independent-auth.md, docs/mobile-independent.md and docs/clinical-acceptance.md.

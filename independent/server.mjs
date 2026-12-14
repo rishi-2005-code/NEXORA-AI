@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { createPartnerSandbox } from './partner-sandbox.mjs';
 import { googleFlow } from './google-auth.mjs';
 import { personalRecords } from './personal-records.mjs';
 import { hospitalWorkflows } from './hospital-workflows.mjs';
@@ -12,7 +13,7 @@ import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules()}={}){
   const personal=personalRecords(store.db), hospital=hospitalWorkflows(store);
-  const google=googleFlow({origin});
+  const google=googleFlow({origin}), partners=createPartnerSandbox();
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
@@ -35,6 +36,8 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
   };
   return createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+    if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
     res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     try{
       const path=new URL(req.url,origin).pathname;
@@ -80,6 +83,8 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&Object.hasOwn(personalActions,path))return send(res,200,personal[personalActions[path]](actor,await parse(req)));
       if(req.method==='GET'&&path==='/api/workspace')return send(res,200,{...store.snapshot(actor),...hospital.snapshot(actor)});
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
+      const partnerActions={'/api/partners/fhir/capability':'capability','/api/partners/hl7/preview':'hl7','/api/partners/dicom/preview':'dicom'};
+      if(req.method==='POST'&&Object.hasOwn(partnerActions,path))return send(res,200,await partners[partnerActions[path]](actor,await parse(req)));
       const hospitalActions={'/api/hospital/note':'createNote','/api/hospital/note/sign':'signNote','/api/hospital/diagnostic':'createDiagnostic','/api/hospital/diagnostic/advance':'advanceDiagnostic','/api/hospital/invoice':'createInvoice','/api/hospital/payment':'pay','/api/hospital/claim':'createClaim','/api/hospital/claim/advance':'advanceClaim'};
       if(req.method==='POST'&&Object.hasOwn(hospitalActions,path))return send(res,200,hospital[hospitalActions[path]](actor,await parse(req)));
       const aiRoutes={'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
@@ -116,7 +121,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     store.resetPassword(process.env.NEXORA_EMAIL,process.env.NEXORA_PASSWORD);console.log('Password reset and sessions revoked');store.db.close();
   }else{
     const port=Number(process.env.PORT||8080),origin=process.env.NEXORA_ORIGIN||'http://127.0.0.1:'+port;
+    if(process.env.NEXORA_LIVE_PATIENT_DATA==='1')throw Error('Live patient-data mode is not supported by this engineering preview');
     const server=makeServer(store,{origin,secure:origin.startsWith('https:')});
+    server.requestTimeout=30000;server.headersTimeout=10000;server.keepAliveTimeout=5000;server.maxHeadersCount=64;
     server.listen(port,process.env.NEXORA_HOST||'127.0.0.1',()=>console.log('Independent synthetic-data workspace listening on '+port));
   }
 }

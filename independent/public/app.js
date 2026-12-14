@@ -35,6 +35,11 @@ async function refresh(){
     form('Register synthetic device','devices',[['Patient',patients()],['Ed25519 public key PEM',Object.assign(el('textarea'),{name:'publicKey',required:true,rows:4})]]);
     form('Disable device','devices/disable',[['Device',choice('id',d.devices.filter(x=>x.enabled).map(x=>[x.id,x.id]))]]);
   }
+  if(is('admin','clinician')){
+    form('FHIR sandbox capability check','partners/fhir/capability',[],()=>({synthetic:true,consent:true}),true);
+    form('Fictional HL7 observation preview','partners/hl7/preview',[['Fictional HL7 message',Object.assign(el('textarea'),{name:'message',rows:6,required:true})]],x=>({...x,synthetic:true,consent:true}),true);
+    form('Fictional DICOM metadata preview','partners/dicom/preview',[['Fictional DICOM JSON metadata',Object.assign(el('textarea'),{name:'metadata',rows:6,required:true})]],x=>({metadata:JSON.parse(x.metadata),synthetic:true,consent:true}),true);
+  }
   form('Operational knowledge search (no medical advice)','knowledge',[['Synthetic question',field('query')]],x=>x,true);
   if(is('admin','operations'))form('Create bed','beds',[['Label',field('label')]]);
   if(is('admin','operations','nurse')){
