@@ -1,7 +1,121 @@
-import assert from 'node:assert/strict';import {chromium} from 'playwright';import {openStore} from './core.mjs';import {makeServer} from './server.mjs';
-const store=openStore(),email='demo@example.test',password='synthetic-only-password';store.createUser({org:'DEMO-HOSPITAL',email,password,role:'admin'});const server=makeServer(store,{origin:'http://127.0.0.1:18080'});await new Promise(r=>server.listen(18080,'127.0.0.1',r));const browser=await chromium.launch({headless:true});
-try{const page=await browser.newPage();const failures=[];page.on('pageerror',e=>failures.push(e.message));
- await page.goto('http://127.0.0.1:18080/app/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(url=>/^\/app\/?$/.test(url.pathname));
- await page.goto('http://127.0.0.1:18080/');await page.getByRole('heading',{name:'Create synthetic patient'}).waitFor();const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Create synthetic patient'})});await form.getByLabel('Alias').fill('DEMO-BROWSER');await form.getByRole('button',{name:'Save'}).click();await page.locator('#records').getByText('DEMO-BROWSER',{exact:false}).waitFor();
- const data=await page.evaluate(async()=>await (await fetch('/api/advanced/dashboard')).json());assert.equal(data.beds,0);assert.equal(failures.length,0,failures.join('\n'));await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.locator('#login').waitFor({state:'visible'});assert.equal(await page.evaluate(async()=> (await fetch('/api/workspace')).status),401);console.log('Browser login, workspace write and logout passed');
-}finally{await browser.close();await new Promise(r=>server.close(r));store.db.close();}
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {chromium} from 'playwright';
+import {openStore} from './core.mjs';
+import {makeServer} from './server.mjs';
+
+const origin='http://127.0.0.1:18080';
+const store=openStore(),email='demo@example.test',password='synthetic-only-password';
+store.createUser({org:'DEMO-HOSPITAL',email,password,role:'admin'});
+store.createUser({org:'DEMO-HOSPITAL',email:'member@example.test',password,role:'member'});
+const server=makeServer(store,{origin});
+await new Promise(r=>server.listen(18080,'127.0.0.1',r));
+let browser,context,page,phase='launch';
+const failures=[];
+async function step(name,fn){phase=name;console.log('[browser] '+name);await fn();console.log('[passed] '+name);}
+async function loginAs(account){
+ await page.goto(origin+'/app/login');
+ await page.getByLabel('Email',{exact:true}).fill(account);
+ await page.getByLabel('Password',{exact:true}).fill(password);
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.waitForURL(url=>/^\/app\/?$/.test(url.pathname));
+ const terms=page.getByRole('dialog',{name:'Terms & Conditions'});
+ await terms.waitFor({state:'visible'});
+ await terms.getByRole('button',{name:'I Agree & Continue',exact:true}).click();
+ await terms.waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>localStorage.getItem('nexora_independent_preview_terms_v1')),'1');
+ const identity=await page.evaluate(async()=>await (await fetch('/api/me')).json());
+ assert.equal(identity.email,account);
+}
+async function freshContext(){
+ if(context){await context.tracing.stop();await context.close();}
+ context=await browser.newContext();
+ await context.tracing.start({screenshots:true,snapshots:true,sources:true});
+ page=await context.newPage();
+ page.on('pageerror',e=>failures.push(phase+': '+e.message));
+}
+try{
+ browser=await chromium.launch({headless:true});
+ await freshContext();
+ await step('Public healthcare guide without authentication',async()=>{
+  await page.goto(origin+'/community');
+  await page.getByRole('heading',{name:'Community care access / स्वास्थ्य सहायता'}).waitFor();
+  assert.equal(await page.getByRole('link',{name:'Official beneficiary portal'}).count(),1);
+ });
+ await step('Administrator login and first-use terms',()=>loginAs(email));
+ await step('Hospital workspace patient creation',async()=>{
+  await page.goto(origin+'/');
+  await page.getByRole('heading',{name:'Create synthetic patient'}).waitFor();
+  const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Create synthetic patient'})});
+  await form.getByLabel('Alias').fill('DEMO-BROWSER');
+  await form.getByRole('button',{name:'Save'}).click();
+  await page.locator('#records').getByText('DEMO-BROWSER',{exact:false}).waitFor();
+  const data=await page.evaluate(async()=>await (await fetch('/api/advanced/dashboard')).json());
+  assert.equal(data.beds,0);
+ });
+ await step('Administrator logout invalidates session',async()=>{
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
+  await page.locator('#login').waitFor({state:'visible'});
+  assert.equal(await page.evaluate(async()=> (await fetch('/api/workspace')).status),401);
+ });
+ await freshContext();
+ await step('Member login and first-use terms',()=>loginAs('member@example.test'));
+ await step('Community consent, submission and withdrawal',async()=>{
+  await page.goto(origin+'/app/community-access');
+  const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Request non-urgent navigation guidance'})});
+  await form.getByRole('heading').waitFor();
+  await form.getByLabel('Type of support').selectOption('transport_barrier');
+  const consent=form.getByRole('checkbox',{name:/I agree to share this fictional category/});
+  const submit=form.getByRole('button',{name:'Submit request',exact:true});
+  assert.equal(await submit.isDisabled(),true);
+  await consent.check();
+  assert.equal(await consent.isChecked(),true);
+  await submit.click();
+  await page.getByText('Status: requested',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Withdraw request',exact:true}).click();
+  await page.getByText('Status: withdrawn',{exact:true}).waitFor();
+ });
+ await step('Society reminder review request and daily check-in',async()=>{
+  await page.goto(origin+'/app/society');
+  await page.getByRole('heading',{name:'NEXORA Society',exact:true}).waitFor();
+  const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Maternal, child and preventive care'})});
+  await form.getByLabel('Reminder type').selectOption('child_vaccination');
+  const due=new Date(Date.now()+86400000).toISOString().slice(0,10);
+  await form.getByLabel('Planned date').fill(due);
+  await form.getByRole('checkbox',{name:'I consent to fictional date and category review.'}).check();
+  await form.getByRole('button',{name:'Request reminder review'}).click();
+  await page.getByText('Child vaccination · '+due+' · pending',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Record check-in'}).click();
+  await page.getByText(/\(UTC\) · checked in/).waitFor();
+ });
+ await step('Regional public guide and offline reload',async()=>{
+  await page.goto(origin+'/society-guide/');
+  await page.getByRole('heading',{name:'Regional read-aloud'}).waitFor();
+  await page.getByLabel('Language').selectOption('hi-IN');
+  await page.locator('#message[lang="hi-IN"]').waitFor();
+  await page.getByRole('button',{name:'Enable offline guide'}).click();
+  await page.getByText('Public guide saved for offline use on this browser.',{exact:false}).waitFor();
+  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+  await page.context().setOffline(true);
+  try{
+   await page.reload();
+   await page.getByRole('heading',{name:'NEXORA Society',exact:true}).waitFor();
+   await page.getByLabel('Language').selectOption('hi-IN');
+   await page.locator('#message[lang="hi-IN"]').waitFor();
+  }finally{await page.context().setOffline(false);}
+ });
+ assert.deepEqual(failures,[]);
+ await context.tracing.stop();
+ console.log('Browser login, workspace, community and society offline guide passed');
+}catch(error){
+ console.error('[failed phase] '+phase);
+ console.error('[page errors]',failures);
+ await mkdir('browser-test-artifacts',{recursive:true});
+ if(page){console.error('[page URL]',page.url());await page.screenshot({path:'browser-test-artifacts/failure.png',fullPage:true}).catch(()=>{});}
+ if(context)await context.tracing.stop({path:'browser-test-artifacts/trace.zip'}).catch(()=>{});
+ throw error;
+}finally{
+ if(browser)await browser.close();
+ await new Promise(r=>server.close(r));
+ store.db.close();
+}

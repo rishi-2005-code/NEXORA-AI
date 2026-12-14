@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { hospitalInbox,createExchange } from './interoperability.mjs';
 import { createEvidenceReview,medicationReconciliation } from './evidence-review.mjs';
 import { advancedOperations } from './advanced-operations.mjs';
+import { communityAccess } from './community-access.mjs';
+import { society } from './society.mjs';
 import { createAuditAnchor,verifyAuditAnchor } from './audit-anchor.mjs';
 import { createMetrics,metricsAuthorized,openReadinessPool } from './observability.mjs';
 import { preflightIndiaDocument,smartDiscovery } from './india-interop.mjs';
@@ -20,7 +22,7 @@ import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={},readiness=null,metricsToken=process.env.NEXORA_METRICS_TOKEN,distributedLimiter=null}={}){
-  const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store);
+  const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store), community=communityAccess(store), social=society(store);
   const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
   const metrics=createMetrics();
   const attempts=new Map();
@@ -64,8 +66,13 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
         res.writeHead(200,{'Content-Type':mime,'Cache-Control':isAsset?'public, max-age=31536000, immutable':'no-store'});return res.end(content);
       }
-      if(req.method==='GET'&&['/','/app.js','/style.css','/chat','/chat.js','/modules','/modules.js'].includes(path)){
-        const name=path==='/'?'index.html':path==='/chat'?'chat.html':path==='/modules'?'modules.html':path.slice(1);
+      if(req.method==='GET'&&['/society-guide/','/society-guide/guide.js','/society-guide/sw.js','/society-guide/guide.css'].includes(path)){
+        const name={'/society-guide/':'society-guide.html','/society-guide/guide.js':'society-guide.js','/society-guide/sw.js':'society-sw.js','/society-guide/guide.css':'society-guide.css'}[path];
+        res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+        const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(content);
+      }
+      if(req.method==='GET'&&['/','/app.js','/style.css','/chat','/chat.js','/modules','/modules.js','/community'].includes(path)){
+        const name=path==='/'?'index.html':path==='/chat'?'chat.html':path==='/modules'?'modules.html':path==='/community'?'community.html':path.slice(1);
         const content=await readFile(new URL(name,publicRoot));
         res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
       }
@@ -104,6 +111,13 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&path==='/api/audit/anchor/verify')return send(res,200,{valid:verifyAuditAnchor(store,actor,await parse(req),process.env.NEXORA_AUDIT_ANCHOR_KEY)});
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
       if(req.method==='GET'&&path==='/api/advanced/dashboard')return send(res,200,advanced.dashboard(actor));
+      if(req.method==='GET'&&path==='/api/community/mine')return send(res,200,community.list(actor));
+      if(req.method==='GET'&&path==='/api/community/queue')return send(res,200,community.queue(actor));
+      const communityRoutes={'/api/community/create':'create','/api/community/withdraw':'withdraw','/api/community/respond':'respond','/api/community/complete':'complete'};
+      if(req.method==='POST'&&Object.hasOwn(communityRoutes,path))return send(res,200,community[communityRoutes[path]](actor,await parse(req)));
+      if(req.method==='GET'&&path==='/api/society/snapshot')return send(res,200,social.snapshot(actor));
+      const socialRoutes={'/api/society/reminder/propose':'proposeReminder','/api/society/reminder/review':'reviewReminder','/api/society/reminder/finish':'finishReminder','/api/society/checkin':'checkin','/api/society/partner/add':'addPartner','/api/society/partner/review':'reviewPartner','/api/society/referral/request':'requestHelp','/api/society/referral/guide':'guideHelp','/api/society/referral/finish':'finishHelp','/api/society/weekly/record':'recordWeek'};
+      if(req.method==='POST'&&Object.hasOwn(socialRoutes,path))return send(res,200,social[socialRoutes[path]](actor,await parse(req)));
       const advancedRoutes={'/api/advanced/save':'save','/api/advanced/list':'list','/api/advanced/drill':'drill','/api/advanced/timeline':'timeline','/api/advanced/pharmacy/recall':'recallBatch'};
       if(req.method==='POST'&&Object.hasOwn(advancedRoutes,path))return send(res,200,advanced[advancedRoutes[path]](actor,await parse(req)));
       if(req.method==='POST'&&path==='/api/interop/india/preflight')return send(res,200,preflightIndiaDocument(actor,await parse(req)));
