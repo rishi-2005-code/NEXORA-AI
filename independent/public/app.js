@@ -63,6 +63,10 @@ async function refresh(){
     form('Advance emergency drill only (no delivery)','advanced/drill',[['Drill ID',field('id')],['State',choice('state',['cancelled','acknowledged','escalated','closed'].map(x=>[x,x]))]],x=>x,true);
   }
   if(is('admin','clinician','nurse'))form('Historical patient digital twin (no prediction)','advanced/timeline',[['Patient',choice('patientId',d.patients.map(p=>[p.id,p.alias]))]],x=>x,true);
+  if(is('admin','clinician','pharmacist'))form('Fictional medication reconciliation (not interaction screening)','advanced/medication-reconcile',[['Reported items, one per line',Object.assign(el('textarea'),{name:'reported',rows:4})],['Recorded items, one per line',Object.assign(el('textarea'),{name:'recorded',rows:4})]],x=>({synthetic:true,reported:x.reported.split('\n').map(s=>s.trim()).filter(Boolean),recorded:x.recorded.split('\n').map(s=>s.trim()).filter(Boolean)}),true);
+  const aiConsent=()=>Object.assign(el('input'),{type:'checkbox',name:'confirm',required:true});
+  form('Curated human health evidence (fictional question)','advanced/evidence',[['Question',field('query')],['I consent to fictional-data OpenAI processing',aiConsent()]],x=>({subject:'human',query:x.query,synthetic:x.confirm==='on',consent:x.confirm==='on'}),true);
+  if(is('admin','clinician'))form('Extract draft from fictional transcript (no audio)','advanced/scribe',[['Transcript, one line per speaker turn',Object.assign(el('textarea'),{name:'lines',rows:8,required:true})],['I consent to fictional-data OpenAI processing',aiConsent()]],x=>({lines:x.lines.split('\n').map(s=>s.trim()).filter(Boolean),synthetic:x.confirm==='on',consent:x.confirm==='on'}),true);
   form('Operational knowledge search (no medical advice)','knowledge',[['Synthetic question',field('query')]],x=>x,true);
   if(is('admin','operations'))form('Create bed','beds',[['Label',field('label')]]);
   if(is('admin','operations','nurse')){

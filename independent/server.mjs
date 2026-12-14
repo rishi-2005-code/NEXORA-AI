@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { hospitalInbox,createExchange } from './interoperability.mjs';
+import { createEvidenceReview,medicationReconciliation } from './evidence-review.mjs';
 import { advancedOperations } from './advanced-operations.mjs';
 import { createPartnerSandbox } from './partner-sandbox.mjs';
 import { createDeliveryOtp } from './delivery-otp.mjs';
@@ -14,7 +15,7 @@ import { createMedicalChat } from './medical-chat.mjs';
 import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
-export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),deliveryOptions={},exchangeOptions={}}={}){
+export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={}}={}){
   const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store);
   const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
   const attempts=new Map();
@@ -103,7 +104,8 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&Object.hasOwn(partnerActions,path))return send(res,200,await partners[partnerActions[path]](actor,await parse(req)));
       const hospitalActions={'/api/hospital/note':'createNote','/api/hospital/note/sign':'signNote','/api/hospital/diagnostic':'createDiagnostic','/api/hospital/diagnostic/advance':'advanceDiagnostic','/api/hospital/invoice':'createInvoice','/api/hospital/payment':'pay','/api/hospital/claim':'createClaim','/api/hospital/claim/advance':'advanceClaim'};
       if(req.method==='POST'&&Object.hasOwn(hospitalActions,path))return send(res,200,hospital[hospitalActions[path]](actor,await parse(req)));
-      const aiRoutes={'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
+      if(req.method==='POST'&&path==='/api/advanced/medication-reconcile'){requireThat(['admin','clinician','pharmacist'].includes(actor.role),403,'Clinical role required');return send(res,200,medicationReconciliation(await parse(req)));}
+      const aiRoutes={'/api/advanced/evidence':b=>evidenceReview.evidence(actor,b),'/api/advanced/scribe':b=>evidenceReview.scribe(actor,b),'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
       if(req.method==='POST'&&Object.hasOwn(aiRoutes,path)){
         const time=Date.now();for(const [k,v] of chatAttempts)if(time-v.start>=60000)chatAttempts.delete(k);
         const bucket=chatAttempts.get(actor.id)||{start:time,count:0};
