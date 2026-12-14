@@ -42,6 +42,55 @@ try{
   await page.getByRole('heading',{name:'Community care access / स्वास्थ्य सहायता'}).waitFor();
   assert.equal(await page.getByRole('link',{name:'Official beneficiary portal'}).count(),1);
  });
+ await step('Public accessibility centre, ISL and assistive navigation',async()=>{
+  const response=await page.goto(origin+'/accessibility/');
+  assert.match(response.headers()['permissions-policy'],/microphone=\(self\)/);
+  await page.getByRole('heading',{name:'NEXORA Accessibility Centre',exact:true}).waitFor();
+  await page.getByRole('link',{name:'Search the official ISL video dictionary'}).waitFor();
+  await page.getByRole('link',{name:'Official Video Relay Service information'}).waitFor();
+  await page.getByRole('button',{name:'Please arrange a qualified interpreter.',exact:true}).click();
+  assert.equal(await page.locator('#display').textContent(),'Please arrange a qualified interpreter.');
+  await page.getByLabel('Message language').selectOption('hi-IN');
+  await page.getByRole('button',{name:'धन्यवाद।',exact:true}).click();
+  assert.equal(await page.locator('#display').getAttribute('lang'),'hi-IN');
+  assert.equal(await page.locator('#display').textContent(),'धन्यवाद।');
+  await page.getByRole('button',{name:'Clear message',exact:true}).click();
+  assert.equal(await page.getByLabel('Your message').inputValue(),'');
+  await page.getByRole('button',{name:'High contrast',exact:true}).click();
+  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('high-contrast')),true);
+  await page.getByRole('button',{name:'Larger text',exact:true}).click();
+  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('large-text')),true);
+  await page.getByLabel('Type a navigation command').fill('open care planner');
+  await page.getByRole('button',{name:'Find destination'}).click();
+  assert.equal(await page.getByRole('link',{name:'Open Care planner',exact:true}).getAttribute('href'),'/app/care-planner');
+  await page.getByLabel('Type a navigation command').fill('submit medical record');
+  await page.getByRole('button',{name:'Find destination'}).click();
+  await page.getByText('Command not recognized. Choose a listed destination.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#open-destination').isVisible(),false);
+  // Simulated speech API checks local-only control logic, not real recognition quality.
+  await page.evaluate(()=>{
+   class LocalSpeech {
+    processLocally=false;
+    static async available(options){if(options.processLocally!==true)throw Error('Cloud not allowed');return 'available';}
+    static async install(){return true;}
+    start(){if(this.processLocally!==true)throw Error('Cloud not allowed');setTimeout(()=>{this.onresult?.({results:[[{transcript:'open care planner'}]]});this.onend?.();},30);}
+    abort(){}
+   }
+   Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:LocalSpeech});
+  });
+  await page.getByRole('button',{name:'Listen for one voice command'}).click();
+  await page.getByRole('link',{name:'Open Care planner',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Transcribe one phrase'}).click();
+  await page.waitForFunction(()=>document.getElementById('caption').value==='open care planner');
+  await page.getByRole('button',{name:'Clear transcript',exact:true}).click();
+  assert.equal(await page.getByLabel('Editable transcript').inputValue(),'');
+  await page.evaluate(()=>{Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:undefined});Object.defineProperty(window,'webkitSpeechRecognition',{configurable:true,value:undefined});});
+  await page.getByRole('button',{name:'Listen for one voice command'}).click();
+  await page.getByText('On-device speech recognition is not supported here.',{exact:false}).waitFor();
+  const protectedResponse=await page.goto(origin+'/app/login');
+  assert.match(protectedResponse.headers()['permissions-policy'],/microphone=\(\)/);
+  await page.getByRole('link',{name:'Accessibility and Indian Sign Language (no sign-in)'}).waitFor();
+ });
  await step('Administrator login and first-use terms',()=>loginAs(email));
  await step('Hospital workspace patient creation',async()=>{
   await page.goto(origin+'/');
@@ -120,6 +169,15 @@ try{
   await page.getByText('Status: requested',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Withdraw request',exact:true}).click();
   await page.getByText('Status: withdrawn',{exact:true}).waitFor();
+ });
+ await step('ISL interpreter guidance request',async()=>{
+  const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Request non-urgent navigation guidance'})});
+  await form.getByLabel('Type of support').selectOption('sign_language_interpreter');
+  await form.getByRole('checkbox',{name:/I agree to share this fictional category/}).check();
+  await form.getByRole('button',{name:'Submit request',exact:true}).click();
+  const record=page.locator('article').filter({has:page.getByRole('heading',{name:/Indian Sign Language interpreter guidance/})});
+  await record.getByText('Status: requested',{exact:true}).waitFor();
+  await record.getByRole('link',{name:'Official ISL resources and interpreter directory'}).waitFor();
  });
  await step('Society reminder review request and daily check-in',async()=>{
   await page.goto(origin+'/app/society');
