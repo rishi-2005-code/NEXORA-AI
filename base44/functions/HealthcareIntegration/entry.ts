@@ -3,6 +3,7 @@ import {
   buildFhirCollectionBundle, buildFhirTransactionBundle, fromFhirPatientResource,
   getFhirPatientReference, validateFhirBundle
 } from "../../../src/lib/fhirEnterprise.mjs";
+import { analyzeFhirBundleQuality } from "../../../src/lib/fhirQuality.mjs";
 import { encryptClinicalPayload, decryptClinicalPayload } from "../../../src/lib/phiCrypto.mjs";
 import { normalizeMedicationSafetyResult, normalizeRxNormCandidates, toPharmacistReviewState } from "../../../src/lib/medicationInterop.mjs";
 
@@ -232,7 +233,18 @@ export default async function(request) {
         importedResources += 1;
       }
       await audit("fhir.bundle_imported", "Bundle", "", { imported_patients: importedPatients, imported_resources: importedResources, unresolved_resources: unresolvedResources });
-      return json({ imported_patients: importedPatients, imported_resources: importedResources, unresolved_resources: unresolvedResources, supported_resource_types: checked.entries.map((entry) => entry.resource.resourceType) });
+      const quality = analyzeFhirBundleQuality(body.bundle);
+      await audit("fhir.bundle_quality_assessed", "Bundle", "", {
+        total_entries: quality.counts.total_entries,
+        warning_count: quality.warnings.length,
+        unresolved_patient_reference_count: quality.unresolved_patient_reference_count
+      });
+      return json({
+        imported_patients: importedPatients, imported_resources: importedResources,
+        unresolved_resources: unresolvedResources,
+        supported_resource_types: checked.entries.map((entry) => entry.resource.resourceType),
+        quality_report: quality
+      });
     }
 
     if (action === "fhir_export_patient" || action === "fhir_sync_patient") {

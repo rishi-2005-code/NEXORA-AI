@@ -140,7 +140,16 @@ export default function EnterpriseDashboard() {
     try {
       const parsed = JSON.parse(await file.text());
       const result = await runIntegration("fhir_import_bundle", { bundle: parsed, source_system: "FHIR file import" }, "FHIR import completed.");
-      if (result) setFhirNote("Imported " + result.imported_patients + " patient(s) and " + result.imported_resources + " linked clinical resource(s). " + result.unresolved_resources + " resource(s) need patient-link review.");
+      if (result) {
+        const quality = result.quality_report;
+        const warnings = quality?.warnings || [];
+        setFhirNote(
+          "Imported " + result.imported_patients + " patient(s) and " + result.imported_resources +
+          " linked clinical resource(s). " + result.unresolved_resources + " resource(s) need patient-link review. " +
+          (quality ? "FHIR quality check: " + quality.counts.total_entries + " entries; " + warnings.length +
+            " warning(s). " + warnings.slice(0, 3).join(" ") : "")
+        );
+      }
     } catch (e) { setFhirNote(e.message || "FHIR import failed."); }
   };
 
