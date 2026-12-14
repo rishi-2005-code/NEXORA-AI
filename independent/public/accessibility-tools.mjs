@@ -9,6 +9,9 @@ export const destinations=[
  {command:'open public resources',label:'Public healthcare',href:'/community',aliases:['public resources','public healthcare','सरकारी स्वास्थ्य']},
  {command:'open community support',label:'Community support',href:'/app/society',aliases:['community support','community','सामुदायिक सहायता']},
  {command:'open offline guide',label:'Offline guide',href:'/society-guide/',aliases:['offline guide','ऑफलाइन गाइड']},
+ {command:'open appointments',label:'Appointments',href:'/app/appointments',aliases:['appointments','appointment','अपॉइंटमेंट']},
+ {command:'open medical id',label:'Medical ID',href:'/app/medical-id',aliases:['medical id','मेडिकल आईडी']},
+ {command:'open interpreter support',label:'Interpreter guidance',href:'/app/community-access',aliases:['interpreter support','interpreter','दुभाषिया सहायता']},
  {command:'open sign language',label:'Indian Sign Language',href:'#sign',aliases:['sign language','सांकेतिक भाषा']}
 ];
 const normalize=s=>typeof s==='string'?s.normalize('NFKC').trim().toLowerCase().replace(/[.!?।]+$/u,'').replace(/\s+/g,' '):'';
