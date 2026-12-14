@@ -53,6 +53,16 @@ try{
   const data=await page.evaluate(async()=>await (await fetch('/api/advanced/dashboard')).json());
   assert.equal(data.beds,0);
  });
+ await step('Industrial quality work order creation',async()=>{
+  const work=page.locator('form').filter({has:page.getByRole('heading',{name:'Create fictional industrial work order'})});
+  await work.getByLabel('DEMO reference').fill('DEMO-E2E-WORK');
+  await work.getByLabel('Title').fill('Inspect demo equipment');
+  await work.getByLabel('Category').selectOption('equipment_maintenance');
+  await work.getByLabel('Priority').selectOption('high');
+  await work.getByRole('button',{name:'Save'}).click();
+  await page.locator('#records').getByText('DEMO-E2E-WORK',{exact:false}).waitFor();
+  assert.equal(await page.evaluate(async()=> (await (await fetch('/api/quality/dashboard')).json()).open),1);
+ });
  await step('Administrator logout invalidates session',async()=>{
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await page.locator('#login').waitFor({state:'visible'});

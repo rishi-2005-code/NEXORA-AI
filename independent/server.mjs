@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { hospitalInbox,createExchange } from './interoperability.mjs';
 import { createEvidenceReview,medicationReconciliation } from './evidence-review.mjs';
 import { advancedOperations } from './advanced-operations.mjs';
+import { industrialQuality } from './industrial-quality.mjs';
 import { communityAccess } from './community-access.mjs';
 import { society } from './society.mjs';
 import { createAuditAnchor,verifyAuditAnchor } from './audit-anchor.mjs';
@@ -22,7 +23,7 @@ import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={},readiness=null,metricsToken=process.env.NEXORA_METRICS_TOKEN,distributedLimiter=null}={}){
-  const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store), community=communityAccess(store), social=society(store);
+  const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store), community=communityAccess(store), social=society(store), quality=industrialQuality(store);
   const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
   const metrics=createMetrics();
   const attempts=new Map();
@@ -118,6 +119,10 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='GET'&&path==='/api/society/snapshot')return send(res,200,social.snapshot(actor));
       const socialRoutes={'/api/society/reminder/propose':'proposeReminder','/api/society/reminder/review':'reviewReminder','/api/society/reminder/finish':'finishReminder','/api/society/checkin':'checkin','/api/society/partner/add':'addPartner','/api/society/partner/review':'reviewPartner','/api/society/referral/request':'requestHelp','/api/society/referral/guide':'guideHelp','/api/society/referral/finish':'finishHelp','/api/society/weekly/record':'recordWeek'};
       if(req.method==='POST'&&Object.hasOwn(socialRoutes,path))return send(res,200,social[socialRoutes[path]](actor,await parse(req)));
+      if(req.method==='GET'&&path==='/api/quality/dashboard')return send(res,200,quality.dashboard(actor));
+      if(req.method==='GET'&&path==='/api/quality/operators')return send(res,200,quality.operators(actor));
+      const qualityRoutes={'/api/quality/create':'create','/api/quality/advance':'advance','/api/quality/list':'list','/api/quality/history':'history'};
+      if(req.method==='POST'&&Object.hasOwn(qualityRoutes,path))return send(res,200,quality[qualityRoutes[path]](actor,await parse(req)));
       const advancedRoutes={'/api/advanced/save':'save','/api/advanced/list':'list','/api/advanced/drill':'drill','/api/advanced/timeline':'timeline','/api/advanced/pharmacy/recall':'recallBatch'};
       if(req.method==='POST'&&Object.hasOwn(advancedRoutes,path))return send(res,200,advanced[advancedRoutes[path]](actor,await parse(req)));
       if(req.method==='POST'&&path==='/api/interop/india/preflight')return send(res,200,preflightIndiaDocument(actor,await parse(req)));

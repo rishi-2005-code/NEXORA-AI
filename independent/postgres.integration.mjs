@@ -6,6 +6,7 @@ import {personalRecords} from './personal-records.mjs';
 import {hospitalWorkflows} from './hospital-workflows.mjs';
 import {createDeliveryOtp} from './delivery-otp.mjs';
 import {hospitalInbox} from './interoperability.mjs';
+import {industrialQuality} from './industrial-quality.mjs';
 import {advancedOperations} from './advanced-operations.mjs';
 import {openReadinessPool} from './observability.mjs';
 assert.ok(process.env.DATABASE_URL,'Dedicated test DATABASE_URL required');
@@ -40,6 +41,11 @@ try{
  assert.equal(inbox.review(reviewer,{id:item.id,decision:'accepted'}).state,'accepted');
  assert.equal(inbox.list(a)[0].state,'accepted');
  const advanced=advancedOperations(s);advanced.save(a,{synthetic:true,kind:'equipment',ref:'DEMO-PUMP',data:{asset:'DEMO-PUMP',metric:'vibration',unit:'mm/s',samples:[10,10,10,20,20,20]}});assert.equal(advanced.dashboard(a).equipmentFlags,1);
+ const quality=industrialQuality(s);
+ const w=quality.create(a,{synthetic:true,ref:'DEMO-WORK',kind:'equipment_maintenance',priority:'high',title:'Synthetic equipment inspection'});
+ assert.equal(quality.dashboard(a).open,1);
+ assert.equal(quality.advance(a,{synthetic:true,id:w.id,version:1,state:'assigned',assignee:a.id,note:'Assign synthetic inspection'}).version,2);
+ assert.equal(quality.history(a,{id:w.id}).length,2);
  const readiness=await openReadinessPool(process.env.DATABASE_URL,{allowLocal:true});try{assert.equal(await readiness.check(),true);}finally{await readiness.close();}
  s.discharge(a,ad);assert.equal(s.verifyAudit(a),true);
  console.log('PostgreSQL end-to-end store integration passed');
