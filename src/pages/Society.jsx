@@ -21,20 +21,20 @@ function saveCalendar(r){
 function Select({id,label,value,onChange,items}){return <div><label htmlFor={id} className="block">{label}</label><select id={id} className={input} value={value} onChange={e=>onChange(e.target.value)}>{items.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>;}
 export default function Society(){
  const {user}=useAuth(),member=user?.role==='member',staff=['admin','operations'].includes(user?.role),clinician=user?.role==='clinician';
- const [data,setData]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [data,setData]=useState({}),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [kind,setKind]=useState('antenatal_visit'),[due,setDue]=useState(''),[remConsent,setRemConsent]=useState(false);
  const [help,setHelp]=useState('blood_bank'),[helpConsent,setHelpConsent]=useState(false),[check,setCheck]=useState('checked_in');
  const [pk,setPk]=useState('blood_bank'),[pr,setPr]=useState(''),[pl,setPl]=useState(''),[expiry,setExpiry]=useState('');
  const [week,setWeek]=useState(''),[category,setCategory]=useState('respiratory'),[total,setTotal]=useState(''),[choices,setChoices]=useState({});
  async function load(){if(member||staff||clinician)setData(await request('society/snapshot'));}
  useEffect(()=>{load().catch(e=>setError(e.message));},[user?.id,member,staff,clinician]);
- async function act(path,body){setBusy(true);setError('');try{await request('society/'+path,{...body,synthetic:true});await load();return true;}catch(e){setError(e.message);return false;}finally{setBusy(false);}}
+ async function act(path,body){setBusy(true);setError('');setNotice('');try{await request('society/'+path,{...body,synthetic:true});await load();setNotice('Saved. Your workspace has been updated.');return true;}catch(e){setError(e.message);return false;}finally{setBusy(false);}}
  const submit=(e,path,body)=>{e.preventDefault();act(path,body);};
  const transition=(path,r,decision)=>act(path,{id:r.id,version:r.version,decision});
  const btn=(label,onClick)=><button type="button" className={button} disabled={busy} onClick={onClick}>{label}</button>;
  const partners=data.partners||[],referrals=data.referrals||[],reminders=data.reminders||[];
  return <main className="max-w-4xl mx-auto p-5 space-y-5"><header><h1 className="text-2xl font-bold">NEXORA Society</h1><p>Community welfare and preventive-care engineering preview. Use fictional records only. No clinical schedule, emergency dispatch, donation, funding or appointment is guaranteed.</p><a href="/society-guide/" className="underline text-lime-300">Free offline-capable guide and regional read-aloud</a></header>
- {error&&<p role="alert">{error}</p>}
+ {error&&<p role="alert" className="rounded-lg border border-red-500/60 p-3 text-red-200">{error}</p>}{notice&&<p role="status" className="rounded-lg border border-teal-700 p-3 text-teal-200">{notice}</p>}
  {member&&<>
  <form className={panel} onSubmit={async e=>{e.preventDefault();if(await act('reminder/propose',{kind,due,consent:remConsent}))setRemConsent(false);}}><h2 className="font-bold">Maternal, child and preventive care</h2><p>Enter a date already discussed with your clinician. A clinician-role reviewer must approve the fictional reminder before it can be completed. Reminders appear here; no push messages are sent.</p><Select id="reminder-kind" label="Reminder type" value={kind} onChange={setKind} items={Object.entries(reminderLabels)}/><label htmlFor="due">Planned date</label><input className={input} id="due" type="date" required min={data.today} value={due} onChange={e=>setDue(e.target.value)}/><label className="flex gap-2"><input type="checkbox" checked={remConsent} onChange={e=>setRemConsent(e.target.checked)}/>I consent to fictional date and category review.</label><button className={button} disabled={busy||!remConsent}>Request reminder review</button></form>
  <section className={panel}><h2 className="font-bold">My reminders</h2>{!reminders.length&&<p>No reminders.</p>}{reminders.map(r=><article key={r.id} className="border-t border-neutral-700 pt-3"><p>{display(reminderLabels,r.kind)} · {r.due} · {r.state}{r.state==='approved'&&r.due<=data.today?' · Due or overdue':''}</p><div className="flex gap-2 flex-wrap">{r.state==='approved'&&btn('Mark completed',()=>transition('reminder/finish',r,'completed'))}{r.state==='approved'&&btn('Export private calendar date',()=>saveCalendar(r))}{['pending','approved'].includes(r.state)&&btn('Withdraw',()=>transition('reminder/finish',r,'withdrawn'))}</div></article>)}</section>
