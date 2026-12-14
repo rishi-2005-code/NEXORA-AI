@@ -1,0 +1,12 @@
+{
+  "name": "Organization",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "required": true },
+    "organization_code": { "type": "string" },
+    "organization_type": { "type": "string", "enum": ["hospital", "clinic", "diagnostic_center", "pharmacy", "network"], "default": "hospital" },
+    "region": { "type": "string" },
+    "timezone": { "type": "string", "default": "Asia/Kolkata" },
+    "status": { "type": "string", "enum": ["active", "inactive"], "default": "active" }
+  }
+}

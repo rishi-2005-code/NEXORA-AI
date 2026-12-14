@@ -1,0 +1,14 @@
+{
+  "name": "HospitalStaff",
+  "type": "object",
+  "properties": {
+    "user_id": { "type": "string", "required": true },
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "display_name": { "type": "string" },
+    "email": { "type": "string" },
+    "role": { "type": "string", "enum": ["hospital_admin", "clinician", "nurse", "pharmacist", "operations", "analyst"], "required": true },
+    "specialty": { "type": "string" },
+    "status": { "type": "string", "enum": ["invited", "active", "suspended"], "default": "invited" }
+  }
+}

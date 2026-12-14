@@ -1,0 +1,15 @@
+{
+  "name": "ImagingStudy",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "patient_record_id": { "type": "string", "required": true },
+    "modality": { "type": "string", "enum": ["XR", "CT", "MR", "US", "DX", "other"], "default": "other" },
+    "study_date": { "type": "string", "format": "date" },
+    "accession_number": { "type": "string" },
+    "file_url": { "type": "string" },
+    "status": { "type": "string", "enum": ["uploaded_for_review", "reviewed", "archived"], "default": "uploaded_for_review" },
+    "reviewer_user_id": { "type": "string" }
+  }
+}

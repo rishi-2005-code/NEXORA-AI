@@ -1,0 +1,17 @@
+{
+  "name": "PrivacyRequest",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "patient_record_id": { "type": "string" },
+    "request_type": { "type": "string", "enum": ["access", "export", "correction", "deletion", "withdraw_consent", "other"], "required": true },
+    "requester_name": { "type": "string" },
+    "requester_contact": { "type": "string" },
+    "description": { "type": "string" },
+    "status": { "type": "string", "enum": ["pending", "in_review", "completed", "rejected"], "default": "pending" },
+    "requested_at": { "type": "string", "format": "date-time" },
+    "assigned_to": { "type": "string" },
+    "resolved_at": { "type": "string", "format": "date-time" },
+    "resolution_note": { "type": "string" }
+  }
+}

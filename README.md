@@ -173,3 +173,8 @@ Notes:
 
 - Capacitor docs: https://capacitorjs.com/docs
 - Android Studio: https://developer.android.com/studio
+
+
+## Healthcare enterprise workspace
+
+NEXORA includes an optional hospital-facing workspace at `/enterprise`, with organization-scoped patient workflows, staff roles, appointment coordination, clinician review queues, pharmacy verification, integration/device registries, operational analytics and governance tools. See [Healthcare Enterprise Suite](docs/healthcare-enterprise.md) for deployment prerequisites and the important boundaries between implemented foundations and integrations requiring external partners, credentials and validation.

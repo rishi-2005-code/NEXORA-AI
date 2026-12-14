@@ -1,0 +1,16 @@
+{
+  "name": "TelehealthSession",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "appointment_id": { "type": "string", "required": true },
+    "patient_record_id": { "type": "string" },
+    "provider_user_id": { "type": "string" },
+    "session_provider": { "type": "string" },
+    "external_session_reference": { "type": "string" },
+    "status": { "type": "string", "enum": ["requested", "scheduled", "ready", "in_progress", "completed", "cancelled"], "default": "requested" },
+    "consent_confirmed_at": { "type": "string", "format": "date-time" },
+    "started_at": { "type": "string", "format": "date-time" },
+    "ended_at": { "type": "string", "format": "date-time" }
+  }
+}

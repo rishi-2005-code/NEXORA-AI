@@ -27,6 +27,7 @@ import HealthIntelligence from '@/pages/HealthIntelligence';
 import CarePlanner from '@/pages/CarePlanner';
 import BloodDonor from '@/pages/BloodDonor';
 import Responders from '@/pages/Responders';
+import EnterpriseDashboard from '@/pages/EnterpriseDashboard';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
@@ -80,6 +81,7 @@ const AuthenticatedApp = () => {
           <Route path="/medical-id" element={<MedicalId />} />
           <Route path="/blood" element={<BloodDonor />} />
           <Route path="/responders" element={<Responders />} />
+          <Route path="/enterprise" element={<EnterpriseDashboard />} />
         </Route>
       </Route>
       <Route path="*" element={<PageNotFound />} />

@@ -1,0 +1,14 @@
+{
+  "name": "DeviceConnection",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "device_name": { "type": "string", "required": true },
+    "device_type": { "type": "string", "enum": ["pulse_oximeter", "blood_pressure", "glucose_meter", "wearable", "ecg", "other"], "default": "other" },
+    "patient_record_id": { "type": "string" },
+    "source_protocol": { "type": "string", "enum": ["bluetooth_le", "fhir", "vendor_api", "manual"], "default": "manual" },
+    "status": { "type": "string", "enum": ["registered", "connected", "paused", "retired"], "default": "registered" },
+    "last_seen_at": { "type": "string", "format": "date-time" }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "ClinicalReview",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "patient_record_id": { "type": "string" },
+    "patient_name": { "type": "string" },
+    "source_chat_message_id": { "type": "string" },
+    "subject": { "type": "string", "enum": ["human", "pet"], "default": "human" },
+    "ai_summary": { "type": "string", "required": true },
+    "ai_severity": { "type": "string", "enum": ["red", "yellow", "green", "unknown"], "default": "unknown" },
+    "review_status": { "type": "string", "enum": ["pending", "reviewed", "requires_followup", "rejected"], "default": "pending" },
+    "reviewer_user_id": { "type": "string" },
+    "reviewer_notes": { "type": "string" },
+    "reviewed_at": { "type": "string", "format": "date-time" }
+  }
+}
