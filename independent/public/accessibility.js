@@ -14,7 +14,9 @@ $('read').addEventListener('click',()=>say('NEXORA Accessibility Centre. Indian 
 $('stop-speech').addEventListener('click',()=>{stopAudio();audio.textContent='Audio stopped.';});
 function show(text){const v=limitMessage(text);message.value=v;display.textContent=v||'Choose a phrase or type a message.';display.lang=lang.value;}
 function renderPhrases(){$('phrases').replaceChildren();for(const p of phrases[lang.value]){const button=document.createElement('button');button.type='button';button.lang=lang.value;button.textContent=p;button.addEventListener('click',()=>show(p));$('phrases').append(button);}}
-lang.addEventListener('change',()=>{stopAudio();show('');renderPhrases();audio.textContent='Message language changed.';});renderPhrases();
+lang.addEventListener('change',()=>{stopAudio();show('');renderPhrases();audio.textContent='Message language changed.';});
+// Do not let pending speech recognition overwrite text a user has begun editing.
+for(const id of ['command','caption'])$(id).addEventListener('input',()=>{if(active||listenTimer!==null)stopListening();else epoch++;});renderPhrases();
 $('show').addEventListener('click',()=>show(message.value));
 $('speak-message').addEventListener('click',()=>{show(message.value);if(message.value)say(message.value,lang.value);});
 $('clear').addEventListener('click',()=>{show('');stopAudio();audio.textContent='Message cleared.';message.focus();});
