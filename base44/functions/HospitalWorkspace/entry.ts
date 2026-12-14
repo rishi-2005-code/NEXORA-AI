@@ -68,12 +68,12 @@ export default async function(request) {
     };
 
     if (action === 'dashboard') {
-      const [patients, appointments, reviews, integrations, devices, images, evidence, incidents, meds, tasks, consents, privacyRequests, aiQuality, staff, auditEvents] = await Promise.all([
+      const [patients, appointments, reviews, integrations, devices, images, evidence, incidents, meds, tasks, consents, privacyRequests, aiQuality, staff, auditEvents, medicationSafetyAssessments, vitals] = await Promise.all([
         (PATIENT_READ.includes(role) || ANALYTICS.includes(role)) ? service.entities.PatientRecord.filter({ organization_id: orgId }, '-created_date', 250) : [],
         (CLINICAL.includes(role) || OPERATIONS.includes(role)) ? service.entities.Appointment.filter({ organization_id: orgId }, '-created_date', 100) : [],
         CLINICAL.includes(role) ? service.entities.ClinicalReview.filter({ organization_id: orgId }, '-created_date', 100) : [],
         ADMIN.includes(role) ? service.entities.IntegrationConnection.filter({ organization_id: orgId }, '-created_date', 100) : [],
-        ADMIN.includes(role) ? service.entities.DeviceConnection.filter({ organization_id: orgId }, '-created_date', 100) : [],
+        PATIENT_READ.includes(role) ? service.entities.DeviceConnection.filter({ organization_id: orgId }, '-created_date', 100) : [],
         CLINICAL.includes(role) ? service.entities.ImagingStudy.filter({ organization_id: orgId }, '-created_date', 100) : [],
         CLINICAL.includes(role) ? service.entities.ClinicalEvidence.filter({ organization_id: orgId }, '-created_date', 100) : [],
         OPERATIONS.includes(role) || CLINICAL.includes(role) ? service.entities.EmergencyIncident.filter({ organization_id: orgId }, '-created_date', 100) : [],
@@ -83,7 +83,9 @@ export default async function(request) {
         ADMIN.includes(role) ? service.entities.PrivacyRequest.filter({ organization_id: orgId }, '-created_date', 100) : [],
         CLINICAL.includes(role) ? service.entities.AIQualityReview.filter({ organization_id: orgId }, '-created_date', 100) : [],
         ADMIN.includes(role) ? service.entities.HospitalStaff.filter({ organization_id: orgId }, '-created_date', 100) : [],
-        ADMIN.includes(role) ? service.entities.AuditEvent.filter({ organization_id: orgId }, '-created_date', 50) : []
+        ADMIN.includes(role) ? service.entities.AuditEvent.filter({ organization_id: orgId }, '-created_date', 50) : [],
+        (PHARMACY.includes(role) || CLINICAL.includes(role)) ? service.entities.MedicationSafetyAssessment.filter({ organization_id: orgId }, '-created_date', 100) : [],
+        PATIENT_READ.includes(role) ? service.entities.Vital.filter({ organization_id: orgId }, '-created_date', 250) : []
       ]);
       const safePatients = PATIENT_READ.includes(role) ? patients.map(({ id, mrn, patient_name, date_of_birth, sex, status, allergies, conditions, medications, phone, created_date }) => ({ id, mrn, patient_name, date_of_birth, sex, status, allergies, conditions, medications, phone, created_date })) : [];
       const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
@@ -95,12 +97,12 @@ export default async function(request) {
         capabilities: {
           patients: PATIENT_READ.includes(role), appointments: CLINICAL.includes(role) || OPERATIONS.includes(role), clinical_reviews: CLINICAL.includes(role),
           operations: OPERATIONS.includes(role), pharmacy: PHARMACY.includes(role) || CLINICAL.includes(role), pharmacy_verification: PHARMACY.includes(role),
-          integrations: ADMIN.includes(role), devices: ADMIN.includes(role), staff: ADMIN.includes(role),
+          integrations: ADMIN.includes(role), devices: PATIENT_READ.includes(role), device_admin: ADMIN.includes(role), staff: ADMIN.includes(role),
           analytics: ANALYTICS.includes(role), audit: ADMIN.includes(role)
         },
         data: {
           patients: safePatients, appointments, reviews, integrations, devices, imaging: images, evidence,
-          incidents, medication_orders: meds, tasks, consents, privacy_requests: privacyRequests, ai_quality_reviews: aiQuality,
+          incidents, medication_orders: meds, medication_safety_assessments: medicationSafetyAssessments, vitals, tasks, consents, privacy_requests: privacyRequests, ai_quality_reviews: aiQuality,
           staff: staff.map(({ id, display_name, email, role: staffRole, specialty, status }) => ({ id, display_name, email, role: staffRole, specialty, status })),
           audit_events: auditEvents
         },
@@ -380,7 +382,7 @@ export default async function(request) {
         organization_id: orgId, facility_id: facilityId, patient_record_id: patient.id,
         patient_name: patient.patient_name, medicine_name: req(body.medicine_name, 'Medicine name', 160),
         strength: txt(body.strength, 80), dosage_instructions: txt(body.dosage_instructions, 500),
-        prescription_reference: txt(body.prescription_reference, 160), prescriber_user_id: actor.id,
+        prescription_reference: txt(body.prescription_reference, 160), rxnorm_cui: txt(body.rxnorm_cui, 80), prescriber_user_id: actor.id,
         verification_status: 'pending', dispensing_status: 'not_dispensed'
       });
       await audit('medication_order.created', 'MedicationOrder', item.id);
@@ -396,6 +398,12 @@ export default async function(request) {
       const interactionStatus = ['reviewed_no_issue', 'issue_flagged'].includes(body.interaction_check_status) ? body.interaction_check_status : 'not_checked';
       if (verification === 'verified' && (allergyStatus !== 'reviewed_no_issue' || interactionStatus !== 'reviewed_no_issue')) throw new Error('Both safety checks must be explicitly reviewed without an issue before verification.');
       if (verification === 'rejected' && allergyStatus !== 'issue_flagged' && interactionStatus !== 'issue_flagged') throw new Error('A rejected medication order must document an identified issue.');
+      if (verification === 'verified' && current.safety_assessment_id) {
+        const assessment = await findScoped('MedicationSafetyAssessment', current.safety_assessment_id);
+        if (!assessment) throw new Error('The linked medication-safety assessment is unavailable; request a fresh pharmacist review.');
+        if (assessment.overall_status === 'alert') throw new Error('A medication-safety alert is present. Resolve and document the flagged issue before this order can be verified.');
+        if (assessment.overall_status === 'indeterminate' && txt(body.pharmacist_notes, 2000).length < 20) throw new Error('An indeterminate external assessment requires a documented manual pharmacist rationale of at least 20 characters.');
+      }
       const updated = await service.entities.MedicationOrder.update(current.id, {
         verification_status: verification, pharmacist_user_id: actor.id,
         allergy_check_status: allergyStatus,

@@ -2,37 +2,15 @@
   "name": "Vital",
   "type": "object",
   "properties": {
-    "subject": {
-      "type": "string",
-      "enum": [
-        "human",
-        "pet"
-      ],
-      "default": "human"
-    },
-    "type": {
-      "type": "string",
-      "enum": [
-        "heart_rate",
-        "spo2",
-        "steps",
-        "fall"
-      ],
-      "required": true
-    },
-    "value": {
-      "type": "number"
-    },
-    "unit": {
-      "type": "string"
-    },
-    "source": {
-      "type": "string",
-      "enum": [
-        "manual",
-        "watch"
-      ],
-      "default": "manual"
-    }
+    "organization_id": { "type": "string" },
+    "patient_record_id": { "type": "string" },
+    "device_connection_id": { "type": "string" },
+    "external_id": { "type": "string" },
+    "observed_at": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string", "enum": ["human", "pet"], "default": "human" },
+    "type": { "type": "string", "enum": ["heart_rate", "spo2", "steps", "fall", "glucose", "blood_pressure_systolic", "blood_pressure_diastolic", "temperature"], "required": true },
+    "value": { "type": "number" },
+    "unit": { "type": "string" },
+    "source": { "type": "string", "enum": ["manual", "watch", "vendor_api"], "default": "manual" }
   }
 }

@@ -12,6 +12,8 @@
     "prescription_reference": { "type": "string" },
     "prescriber_user_id": { "type": "string" },
     "pharmacist_user_id": { "type": "string" },
+    "rxnorm_cui": { "type": "string" },
+    "safety_assessment_id": { "type": "string" },
     "allergy_check_status": { "type": "string", "enum": ["not_checked", "reviewed_no_issue", "issue_flagged"], "default": "not_checked" },
     "interaction_check_status": { "type": "string", "enum": ["not_checked", "reviewed_no_issue", "issue_flagged"], "default": "not_checked" },
     "verification_status": { "type": "string", "enum": ["pending", "verified", "rejected"], "default": "pending" },

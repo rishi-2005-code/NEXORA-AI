@@ -8,6 +8,8 @@
     "display_name": { "type": "string", "required": true },
     "standard": { "type": "string" },
     "endpoint_url": { "type": "string" },
+    "auth_mode": { "type": "string", "enum": ["none", "bearer_env"], "default": "none" },
+    "secret_env_key": { "type": "string" },
     "status": { "type": "string", "enum": ["not_configured", "configuration_saved", "sandbox_verified", "connected", "error"], "default": "not_configured" },
     "last_sync_at": { "type": "string", "format": "date-time" },
     "last_error": { "type": "string" },

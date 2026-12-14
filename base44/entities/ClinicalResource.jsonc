@@ -1,0 +1,16 @@
+{
+  "name": "ClinicalResource",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "patient_record_id": { "type": "string" },
+    "resource_type": { "type": "string", "required": true },
+    "external_id": { "type": "string", "required": true },
+    "payload_encrypted": { "type": "string", "required": true },
+    "source_system": { "type": "string" },
+    "status": { "type": "string", "enum": ["imported", "synced", "error"], "default": "imported" },
+    "last_synced_at": { "type": "string", "format": "date-time" },
+    "created_by": { "type": "string" }
+  }
+}
