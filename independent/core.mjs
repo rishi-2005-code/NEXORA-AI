@@ -38,6 +38,7 @@ export function openStore(path = ':memory:', database = null) {
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, org TEXT NOT NULL, email TEXT UNIQUE NOT NULL, role TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS user_mfa(user_id TEXT PRIMARY KEY REFERENCES users(id),secret TEXT NOT NULL,last_step INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS delivery_auth(user_id TEXT PRIMARY KEY REFERENCES users(id),channel TEXT NOT NULL,destination TEXT NOT NULL,version TEXT NOT NULL,last_sent BIGINT NOT NULL,window_start BIGINT NOT NULL,send_count INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS google_links(subject TEXT PRIMARY KEY,user_id TEXT UNIQUE NOT NULL REFERENCES users(id));
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, org TEXT NOT NULL, alias TEXT NOT NULL, subject TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(org,id));
@@ -73,12 +74,17 @@ export function openStore(path = ':memory:', database = null) {
     const salt=randomBytes(16).toString('hex'), id=randomUUID();
     run('INSERT INTO users VALUES(?,?,?,?,?,?)',id,org,email,role,salt,passwordHash(password,salt)); return id;
   };
-  const login = (email,password,otp) => atomic(()=>{
+  const verifyPassword = (email,password) => {
     requireThat(typeof email==='string' && email.length<=254 && typeof password==='string' && password.length<=128,401,'Invalid credentials');
     const u=get('SELECT * FROM users WHERE email=?',email.trim().toLowerCase());
     const actual=Buffer.from(passwordHash(password,u?.salt || '00000000000000000000000000000000'),'hex');
     const expected=Buffer.from(u?.hash || '00'.repeat(64),'hex');
     requireThat(timingSafeEqual(actual,expected) && u,401,'Invalid credentials');
+    return u;
+  };
+  const login = (email,password,otp) => atomic(()=>{
+    const u=verifyPassword(email,password);
+    requireThat(!get('SELECT 1 FROM delivery_auth WHERE user_id=?',u.id)||get('SELECT 1 FROM user_mfa WHERE user_id=?',u.id),401,'Use the configured email or SMS verification method');
     checkMfa(u.id,otp,false);return issueSession(u.id);
   });
   const issueSession=userId=>{
@@ -280,5 +286,5 @@ export function openStore(path = ':memory:', database = null) {
     };
   };
   const verifyAudit=a=>{allowed(a,['admin']);let previous='genesis';for(const e of all('SELECT * FROM audit WHERE org=? ORDER BY seq',a.org)){if(e.previous!==previous||e.hash!==digest(JSON.stringify([e.org,e.actor,e.action,e.target,e.at,e.previous])))return false;previous=e.hash;}return true;};
-  return {db,audit,transfer,createUser,login,actor,logout,resetPassword,enrollMfa,linkGoogle,googleLogin,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
+  return {db,audit,transfer,createUser,verifyPassword,issueSession,login,actor,logout,resetPassword,enrollMfa,linkGoogle,googleLogin,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
 }

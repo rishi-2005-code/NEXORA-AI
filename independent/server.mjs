@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createPartnerSandbox } from './partner-sandbox.mjs';
+import { createDeliveryOtp } from './delivery-otp.mjs';
 import { googleFlow } from './google-auth.mjs';
 import { personalRecords } from './personal-records.mjs';
 import { hospitalWorkflows } from './hospital-workflows.mjs';
@@ -11,9 +12,9 @@ import { createMedicalChat } from './medical-chat.mjs';
 import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
-export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules()}={}){
+export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),deliveryOptions={}}={}){
   const personal=personalRecords(store.db), hospital=hospitalWorkflows(store);
-  const google=googleFlow({origin}), partners=createPartnerSandbox();
+  const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions);
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
@@ -63,7 +64,12 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='GET'&&path==='/api/snakebite/first-aid')return send(res,200,SNAKE_GUIDANCE);
       if(req.method==='POST'&&path==='/api/device/readings')return send(res,200,store.ingestDevice(await readJsonBody(req),req.headers['x-nexora-timestamp'],req.headers['x-nexora-signature']));
       if(req.method==='POST')requireThat(req.headers.origin===origin,403,'Origin rejected');
-      if(req.method==='GET'&&path==='/api/auth/options')return send(res,200,{google:google.enabled});
+      if(req.method==='GET'&&path==='/api/auth/options')return send(res,200,{google:google.enabled,delivery:delivery.options()});
+      if(req.method==='POST'&&path==='/api/auth/delivery/start'){
+        const ip=req.socket.remoteAddress||'unknown',time=Date.now();for(const [k,v] of attempts)if(time-v.start>60000)attempts.delete(k);const bucket=attempts.get(ip)||{start:time,count:0};bucket.count++;attempts.set(ip,bucket);requireThat(bucket.count<=8,429,'Too many sign-in attempts');
+        return send(res,200,await delivery.start(await parse(req)));
+      }
+      if(req.method==='POST'&&path==='/api/auth/delivery/finish'){const session=delivery.finish(await parse(req));res.setHeader('Set-Cookie',cookie(session,28800));return send(res,200,{ok:true});}
       if(req.method==='GET'&&path==='/api/auth/google/start'){const flow=google.begin();res.writeHead(302,{'Set-Cookie':oauthCookie('nexora_oauth',flow.state,300),'Location':flow.url,'Cache-Control':'no-store'});return res.end();}
       if(req.method==='GET'&&path==='/api/auth/google/callback'){const q=new URL(req.url,origin).searchParams;try{const challenge=await google.callback({state:q.get('state'),code:q.get('code'),cookie:getCookie(req,'nexora_oauth')});res.writeHead(302,{'Set-Cookie':[oauthCookie('nexora_oauth','',0),oauthCookie('nexora_google_challenge',challenge,180)],Location:'/app/login?google=otp','Cache-Control':'no-store'});}catch{res.writeHead(302,{'Set-Cookie':oauthCookie('nexora_oauth','',0),Location:'/app/login?google=error','Cache-Control':'no-store'});}return res.end();}
       if(req.method==='POST'&&path==='/api/auth/google/finish'){const b=await parse(req),session=google.finish(getCookie(req,'nexora_google_challenge'),b.otp,store);res.setHeader('Set-Cookie',[cookie(session,28800),oauthCookie('nexora_google_challenge','',0)]);return send(res,200,{ok:true});}
@@ -113,6 +119,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   if(process.argv[2]==='create-user'){
     const {NEXORA_ORG:org,NEXORA_EMAIL:email,NEXORA_PASSWORD:password,NEXORA_ROLE:role='admin'}=process.env;
     store.createUser({org,email,password,role});console.log('Account created');store.db.close();
+  }else if(process.argv[2]==='configure-delivery-otp'){
+    createDeliveryOtp(store).configure(process.env.NEXORA_EMAIL,process.env.NEXORA_OTP_CHANNEL,process.env.NEXORA_OTP_DESTINATION);console.log('Delivery verification configured');store.db.close();
   }else if(process.argv[2]==='enroll-mfa'){
     console.log(store.enrollMfa(process.env.NEXORA_EMAIL));store.db.close();
   }else if(process.argv[2]==='link-google'){
