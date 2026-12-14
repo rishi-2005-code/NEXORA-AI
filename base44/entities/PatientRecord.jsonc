@@ -1,0 +1,19 @@
+{
+  "name": "PatientRecord",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "mrn": { "type": "string", "required": true },
+    "patient_name": { "type": "string", "required": true },
+    "date_of_birth": { "type": "string", "format": "date" },
+    "sex": { "type": "string", "enum": ["female", "male", "other", "unknown"], "default": "unknown" },
+    "phone": { "type": "string" },
+    "blood_group": { "type": "string" },
+    "allergies": { "type": "string" },
+    "conditions": { "type": "string" },
+    "medications": { "type": "string" },
+    "status": { "type": "string", "enum": ["active", "inactive"], "default": "active" },
+    "created_by": { "type": "string" }
+  }
+}

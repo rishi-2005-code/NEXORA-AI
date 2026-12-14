@@ -1,0 +1,18 @@
+{
+  "name": "PatientConsent",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "patient_record_id": { "type": "string", "required": true },
+    "consent_type": { "type": "string", "enum": ["care_delivery", "ai_processing", "health_information_exchange", "telehealth", "remote_monitoring", "research"], "required": true },
+    "purpose": { "type": "string", "required": true },
+    "status": { "type": "string", "enum": ["active", "withdrawn", "expired"], "default": "active" },
+    "granted_at": { "type": "string", "format": "date-time" },
+    "expires_at": { "type": "string", "format": "date-time" },
+    "withdrawn_at": { "type": "string", "format": "date-time" },
+    "captured_by": { "type": "string" },
+    "source": { "type": "string", "enum": ["paper", "digital", "verbal_documented", "external", "other"], "default": "digital" },
+    "external_consent_reference": { "type": "string" }
+  }
+}

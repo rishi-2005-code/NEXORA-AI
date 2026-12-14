@@ -1,0 +1,17 @@
+{
+  "name": "EmergencyIncident",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "patient_record_id": { "type": "string" },
+    "patient_name": { "type": "string" },
+    "incident_type": { "type": "string", "enum": ["medical", "fall", "missing_patient", "other"], "default": "medical" },
+    "location_description": { "type": "string" },
+    "notes": { "type": "string" },
+    "status": { "type": "string", "enum": ["reported", "acknowledged", "responding", "resolved", "cancelled"], "default": "reported" },
+    "reported_by": { "type": "string" },
+    "assigned_to": { "type": "string" },
+    "resolved_at": { "type": "string", "format": "date-time" }
+  }
+}

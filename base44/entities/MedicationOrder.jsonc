@@ -1,0 +1,21 @@
+{
+  "name": "MedicationOrder",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "patient_record_id": { "type": "string", "required": true },
+    "patient_name": { "type": "string" },
+    "medicine_name": { "type": "string", "required": true },
+    "strength": { "type": "string" },
+    "dosage_instructions": { "type": "string" },
+    "prescription_reference": { "type": "string" },
+    "prescriber_user_id": { "type": "string" },
+    "pharmacist_user_id": { "type": "string" },
+    "allergy_check_status": { "type": "string", "enum": ["not_checked", "reviewed_no_issue", "issue_flagged"], "default": "not_checked" },
+    "interaction_check_status": { "type": "string", "enum": ["not_checked", "reviewed_no_issue", "issue_flagged"], "default": "not_checked" },
+    "verification_status": { "type": "string", "enum": ["pending", "verified", "rejected"], "default": "pending" },
+    "dispensing_status": { "type": "string", "enum": ["not_dispensed", "dispensed", "cancelled"], "default": "not_dispensed" },
+    "pharmacist_notes": { "type": "string" }
+  }
+}

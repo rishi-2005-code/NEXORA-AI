@@ -1,0 +1,14 @@
+{
+  "name": "ClinicalEvidence",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "title": { "type": "string", "required": true },
+    "source_organization": { "type": "string" },
+    "specialty": { "type": "string" },
+    "url": { "type": "string" },
+    "version_or_date": { "type": "string" },
+    "review_status": { "type": "string", "enum": ["pending_review", "approved", "retired"], "default": "pending_review" },
+    "reviewed_by": { "type": "string" }
+  }
+}

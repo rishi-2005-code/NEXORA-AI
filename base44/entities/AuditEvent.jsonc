@@ -1,0 +1,15 @@
+{
+  "name": "AuditEvent",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "actor_user_id": { "type": "string", "required": true },
+    "actor_role": { "type": "string" },
+    "action": { "type": "string", "required": true },
+    "resource_type": { "type": "string" },
+    "resource_id": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time", "required": true },
+    "metadata": { "type": "string" }
+  }
+}

@@ -12,7 +12,7 @@ export default function Layout() {
   const location = useLocation();
 
   return (
-    <div className="h-[100dvh] overflow-hidden bg-black dark:bg-black text-white flex flex-col max-w-5xl mx-auto relative">
+    <div className="h-[100dvh] overflow-hidden bg-black dark:bg-black text-white flex flex-col max-w-[1600px] mx-auto relative">
       {/* Header with safe-area top */}
       <header
         className="sticky top-0 z-30 bg-black/90 backdrop-blur border-b border-neutral-900 px-4 py-3 select-none"

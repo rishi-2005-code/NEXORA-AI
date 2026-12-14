@@ -1,0 +1,16 @@
+{
+  "name": "ClinicalTask",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "patient_record_id": { "type": "string" },
+    "patient_name": { "type": "string" },
+    "task_type": { "type": "string", "enum": ["follow_up", "lab_review", "referral", "care_gap", "other"], "default": "follow_up" },
+    "title": { "type": "string", "required": true },
+    "due_at": { "type": "string", "format": "date-time" },
+    "assigned_to": { "type": "string" },
+    "status": { "type": "string", "enum": ["open", "in_progress", "completed", "cancelled"], "default": "open" },
+    "created_by": { "type": "string" }
+  }
+}
