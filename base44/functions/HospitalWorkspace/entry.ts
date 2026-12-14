@@ -382,7 +382,7 @@ export default async function(request) {
         organization_id: orgId, facility_id: facilityId, patient_record_id: patient.id,
         patient_name: patient.patient_name, medicine_name: req(body.medicine_name, 'Medicine name', 160),
         strength: txt(body.strength, 80), dosage_instructions: txt(body.dosage_instructions, 500),
-        prescription_reference: txt(body.prescription_reference, 160), prescriber_user_id: actor.id,
+        prescription_reference: txt(body.prescription_reference, 160), rxnorm_cui: txt(body.rxnorm_cui, 80), prescriber_user_id: actor.id,
         verification_status: 'pending', dispensing_status: 'not_dispensed'
       });
       await audit('medication_order.created', 'MedicationOrder', item.id);

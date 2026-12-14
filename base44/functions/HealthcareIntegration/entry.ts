@@ -20,7 +20,9 @@ function env(name) {
 
 function safeEndpoint(value) {
   const url = new URL(txt(value, 1000));
-  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Integration endpoints must be HTTPS URLs without embedded credentials.");
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("Integration endpoints must be HTTPS base URLs without embedded credentials, query strings or fragments.");
+  }
   const allowlist = env("NEXORA_ALLOWED_INTEGRATION_HOSTS").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
   if (!allowlist.length || !allowlist.includes(url.hostname.toLowerCase())) {
     throw new Error("This endpoint host is not allowlisted. Add its exact hostname to NEXORA_ALLOWED_INTEGRATION_HOSTS in the backend secrets.");
