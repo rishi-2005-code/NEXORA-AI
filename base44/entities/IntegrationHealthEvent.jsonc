@@ -1,0 +1,17 @@
+{
+  "name": "IntegrationHealthEvent",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "integration_connection_id": { "type": "string" },
+    "integration_key": { "type": "string", "required": true },
+    "operation": { "type": "string", "required": true },
+    "outcome": { "type": "string", "enum": ["success", "failure"], "required": true },
+    "status_code": { "type": "number" },
+    "duration_ms": { "type": "number" },
+    "failure_code": { "type": "string" },
+    "checked_at": { "type": "string", "format": "date-time", "required": true },
+    "actor_user_id": { "type": "string" }
+  }
+}

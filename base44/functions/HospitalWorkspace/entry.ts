@@ -1,3 +1,4 @@
+import { summarizeIntegrationHealth } from "../../../src/lib/integrationHealth.mjs";
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 
 const ROLES = ['hospital_admin', 'clinician', 'nurse', 'pharmacist', 'operations', 'analyst'];
@@ -68,7 +69,7 @@ export default async function(request) {
     };
 
     if (action === 'dashboard') {
-      const [patients, appointments, reviews, integrations, devices, images, evidence, incidents, meds, tasks, consents, privacyRequests, aiQuality, staff, auditEvents, medicationSafetyAssessments, vitals] = await Promise.all([
+      const [patients, appointments, reviews, integrations, devices, images, evidence, incidents, meds, tasks, consents, privacyRequests, aiQuality, staff, auditEvents, medicationSafetyAssessments, vitals, integrationHealthEvents] = await Promise.all([
         (PATIENT_READ.includes(role) || ANALYTICS.includes(role)) ? service.entities.PatientRecord.filter({ organization_id: orgId }, '-created_date', 250) : [],
         (CLINICAL.includes(role) || OPERATIONS.includes(role)) ? service.entities.Appointment.filter({ organization_id: orgId }, '-created_date', 100) : [],
         CLINICAL.includes(role) ? service.entities.ClinicalReview.filter({ organization_id: orgId }, '-created_date', 100) : [],
@@ -85,7 +86,8 @@ export default async function(request) {
         ADMIN.includes(role) ? service.entities.HospitalStaff.filter({ organization_id: orgId }, '-created_date', 100) : [],
         ADMIN.includes(role) ? service.entities.AuditEvent.filter({ organization_id: orgId }, '-created_date', 50) : [],
         (PHARMACY.includes(role) || CLINICAL.includes(role)) ? service.entities.MedicationSafetyAssessment.filter({ organization_id: orgId }, '-created_date', 100) : [],
-        PATIENT_READ.includes(role) ? service.entities.Vital.filter({ organization_id: orgId }, '-created_date', 250) : []
+        PATIENT_READ.includes(role) ? service.entities.Vital.filter({ organization_id: orgId }, '-created_date', 250) : [],
+        ADMIN.includes(role) ? service.entities.IntegrationHealthEvent.filter({ organization_id: orgId }, '-created_date', 100) : []
       ]);
       const safePatients = PATIENT_READ.includes(role) ? patients.map(({ id, mrn, patient_name, date_of_birth, sex, status, allergies, conditions, medications, phone, created_date }) => ({ id, mrn, patient_name, date_of_birth, sex, status, allergies, conditions, medications, phone, created_date })) : [];
       const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
@@ -104,7 +106,7 @@ export default async function(request) {
           patients: safePatients, appointments, reviews, integrations, devices, imaging: images, evidence,
           incidents, medication_orders: meds, medication_safety_assessments: medicationSafetyAssessments, vitals, tasks, consents, privacy_requests: privacyRequests, ai_quality_reviews: aiQuality,
           staff: staff.map(({ id, display_name, email, role: staffRole, specialty, status }) => ({ id, display_name, email, role: staffRole, specialty, status })),
-          audit_events: auditEvents
+          audit_events: auditEvents, integration_health_events: integrationHealthEvents
         },
         metrics: {
           patient_count: patients.length,
@@ -118,7 +120,8 @@ export default async function(request) {
           ai_quality_review_count: aiQuality.length,
           ai_outputs_rejected: aiQuality.filter((item) => ['rejected', 'unsafe'].includes(item.review_outcome)).length,
           imaging_to_review: images.filter((item) => item.status === 'uploaded_for_review').length,
-          integration_count: integrations.length
+          integration_count: integrations.length,
+          integration_health: ADMIN.includes(role) ? summarizeIntegrationHealth(integrationHealthEvents) : null
         }
       });
     }

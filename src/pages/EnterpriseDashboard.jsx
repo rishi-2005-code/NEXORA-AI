@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, ArrowDownToLine, Building2, CalendarDays, Chec
 import { base44 } from "@/api/base44Client";
 
 
-const initialData = { patients: [], appointments: [], consents: [], privacy_requests: [], ai_quality_reviews: [], reviews: [], integrations: [], devices: [], imaging: [], evidence: [], incidents: [], medication_orders: [], medication_safety_assessments: [], vitals: [], tasks: [], staff: [], audit_events: [] };
+const initialData = { patients: [], appointments: [], consents: [], privacy_requests: [], ai_quality_reviews: [], reviews: [], integrations: [], devices: [], imaging: [], evidence: [], incidents: [], medication_orders: [], medication_safety_assessments: [], vitals: [], tasks: [], staff: [], audit_events: [], integration_health_events: [] };
 const roles = ["clinician", "nurse", "pharmacist", "operations", "analyst", "hospital_admin"];
 const input = "w-full rounded-xl border border-white/10 bg-[#091210] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500";
 const button = "inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40";
@@ -308,6 +308,22 @@ export default function EnterpriseDashboard() {
       <Cell>{x.last_sync_at ? new Date(x.last_sync_at).toLocaleString() : "Never"}</Cell>
       <Cell><button className={outline} disabled={busy} onClick={() => runIntegration("integration_test", { integration_id: x.id }, "Integration health probe completed.")}>Test</button></Cell>
     </tr>)}</Table>
+    <section className={panel + " space-y-3"}>
+      {contentHeader("Integration reliability history", "Recent health probes and partner adapter calls. The sample is limited to the latest 100 events; it is not an uptime SLA.")}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="Recorded calls" value={metrics.integration_health?.sample_size ?? 0} note="Latest 100 events at most" icon={Activity}/>
+        <Stat label="Success rate" value={metrics.integration_health?.success_rate == null ? "—" : metrics.integration_health.success_rate + "%"} note="Observed sample only" icon={CheckCircle2} tone={metrics.integration_health?.success_rate >= 95 ? "green" : "amber"}/>
+        <Stat label="Average latency" value={metrics.integration_health?.average_duration_ms == null ? "—" : metrics.integration_health.average_duration_ms + " ms"} note="Across recorded events" icon={Database}/>
+      </div>
+      <Table headers={["Checked", "Integration", "Operation", "Result", "HTTP", "Duration"]} empty="No integration events recorded yet. Run a connection test or use a configured partner adapter.">
+        {(data.integration_health_events || []).map((event) => <tr key={event.id}>
+          <Cell>{event.checked_at ? new Date(event.checked_at).toLocaleString() : "—"}</Cell>
+          <Cell>{event.integration_key}</Cell><Cell>{event.operation}</Cell>
+          <Cell><Badge tone={event.outcome === "success" ? "green" : "red"}>{event.outcome}</Badge>{event.failure_code ? <p className="mt-1 text-[11px] text-slate-500">{event.failure_code}</p> : null}</Cell>
+          <Cell>{event.status_code ?? "—"}</Cell><Cell>{event.duration_ms ?? "—"} ms</Cell>
+        </tr>)}
+      </Table>
+    </section>
     <section className={panel + " space-y-3"}>
       {contentHeader("FHIR R4 exchange and PACS study lookup", "Import supported clinical resources, export a patient collection, sync it to the EHR using a FHIR transaction, or query DICOMweb study metadata.")}
       <div className="grid gap-3 md:grid-cols-2">
