@@ -38,143 +38,40 @@ NEXORA AI (LifeLine Dynamics) is a health companion app that brings AI-assisted 
 
 ---
 
-## Independent backend (enterprise migration preview)
+## Independent application (main branch)
 
-The new [independent workspace](independent/README.md) runs on Node 22 and SQLite without Base44, its SDK, or AI credits. It supports synthetic hospital operations, consent, signed device events, FHIR export and offline operational knowledge retrieval. Existing React features still use Base44 until migration parity is achieved. See [the 13-workstream migration plan](docs/independent-migration.md).
+The default branch now uses the independent Node.js backend, with SQLite for local synthetic testing and optional PostgreSQL for staging. The active React build uses the independent REST API and session authentication, without the former platform SDK or Vite plugin. The original health companion and hospital modules remain the project focus; some workflows are reduced or staged, not full production replacements. Historical source and documentation remain for migration reference.
 
-## Getting Started
+### Run locally (fictional records only)
 
-### Prerequisites
+Requires Node.js 22.13+ and npm.
 
-1. Clone the repository: `git clone https://github.com/rishi-2005-code/NEXORA-AI.git`
-2. Go into the project folder: `cd NEXORA-AI`
-3. Install dependencies: `npm install`
-
-### Configure the app
-
-Create a `.env.local` file in the project root with the backend settings:
-
-```
-VITE_BASE44_APP_ID=your_app_id
-VITE_BASE44_APP_BASE_URL=https://nexora.base44.app
-```
-
-The app needs these two values to connect to its backend. Without them it will open but load no data. The NEXORA rebrand preserves the existing Base44 hostname and mobile application identifiers for backend connectivity and signing/update compatibility. Change these only as part of a coordinated deployment migration.
-
-### Run in development
-
-```
-npm run dev
-```
-
-Open the local URL that Vite prints.
-
-### Production build
-
-```
+```sh
+git clone https://github.com/rishi-2005-code/NEXORA-AI.git
+cd NEXORA-AI
+npm install
 npm run build
 ```
 
-The output goes to the `dist` folder.
+Provision a synthetic account using the instructions in [independent/README.md](independent/README.md), then run:
 
-### One Health Incident Timeline
-
-Open the timeline from Home or Household. Enter an event title and optional shared context; add timestamped human and pet observations using aliases. Filter and review the combined timeline, then export a doctor or veterinarian text report. Each report omits the other category's observation details but includes shared context and the other category's count. Export a versioned JSON journal to resume later using Import journal file.
-
-This feature does not send journal entries to the backend or an AI service, infer disease, or provide emergency alerts. The page session is temporary; exported files are unencrypted and should be stored and shared carefully. Shared context must not contain private details intended for only one audience. Times are displayed locally and exported in UTC.
-
-The dependency-free unit tests for journal validation, ordering and report separation run with `npm test`. Browser downloads and mobile WebView behavior require integration testing.
-
-### Watch history and tests
-
-On the Watch screen, select Human or Pet collar, connect a compatible native Bluetooth LE heart-rate device, and choose **Save displayed reading** to store a snapshot in the existing Vital entity. Readings are not uploaded automatically. The history summary describes up to 30 recent saved records for the selected subject (latest, average and range of heart rate and SpO2; latest step reading; logged falls). It is not a medical assessment, continuous monitoring, or an emergency alert.
-
-Run `npm test` (Node.js 22 recommended) to check the reading-validation and summary logic without a backend. Native Bluetooth and the authenticated Base44 save flow require device/integration testing.
-
----
-
-## Build an Android APK (for demos and mock use)
-
-The web app is wrapped in an Android shell using [Capacitor](https://capacitorjs.com). This produces a **debug APK** that installs directly on a phone.
-
-### What you need
-
-- Node.js (LTS), Git, and [Android Studio](https://developer.android.com/studio)
-- A `.env.local` file (see above)
-
-### Steps
-
-1. Work in a folder **outside OneDrive** (for example `C:\dev\NEXORA-AI` on Windows). OneDrive and background Java processes can lock files and cause `EPERM` errors during `npx cap sync`.
-2. Install and build the web app:
-
-   ```
-   npm install
-   npm run build
-   ```
-
-3. Add Capacitor and the Android platform:
-
-   ```
-   npm install @capacitor/core @capacitor/cli @capacitor/android
-   npx cap init NEXORA com.nexora.app --web-dir=dist
-   npx cap add android
-   npx cap sync android
-   ```
-
-4. Open the `android` folder in Android Studio and wait for the Gradle sync to finish. If the sync fails with a Java version error, choose **Use JVM 21**.
-5. Build the APK: **Build → Generate App Bundles or APKs → Generate APKs**.
-6. Find the file here:
-
-   ```
-   android/app/build/outputs/apk/debug/app-debug.apk
-   ```
-
-7. Copy it to your phone, allow installs from unknown sources, and install it.
-
-### Login inside the Android app
-
-Sign-in opens a web page and then redirects back to the app. Inside a Capacitor app the default address is `localhost`, which Chrome cannot reach, so the redirect fails with "This site can't be reached".
-
-To avoid this, point the app at the live site in `capacitor.config.ts`:
-
-```ts
-import type { CapacitorConfig } from '@capacitor/cli';
-
-const config: CapacitorConfig = {
-  appId: 'com.nexora.app',
-  appName: 'NEXORA',
-  webDir: 'dist',
-  server: {
-    url: 'https://nexora.base44.app',
-    androidScheme: 'https',
-    allowNavigation: ['nexora.base44.app', 'app.base44.com', '*.base44.com', '*.base44.app']
-  }
-};
-
-export default config;
+```sh
+npm run independent:start
 ```
 
-Then run `npx cap sync android` and rebuild the APK. Uninstall any older version from the phone before installing the new one.
+Open http://127.0.0.1:8080/app/ for the React health companion, or http://127.0.0.1:8080/ for the hospital workspace. The backend must serve the application; a static-only deployment is insufficient. No legacy platform account is needed to start the independent preview.
 
-Notes:
+Configure `OPENAI_API_KEY` and an accessible `OPENAI_MODEL` on the server for AI modules; never expose secrets in the frontend. Other independent workflows do not require an OpenAI key. See [independent authentication](docs/independent-auth.md), [PostgreSQL staging](docs/postgres-cutover.md), and [mobile launcher](docs/mobile-independent.md) for optional configuration.
 
-- With `server.url` set, the app needs an internet connection and shows the **published** site.
-- Use **email and password** sign-in. Google blocks its sign-in page inside embedded app windows, so Google login may not work in the APK.
-- This APK is a debug build meant for demos. A Play Store release needs a signed release build.
+### Verification and migration boundaries
 
----
+Run `npm test`, `npm run independent:test`, and `npm run build`. GitHub Actions also exercises Chromium, PostgreSQL and security-preview checks. The pre-cutover main source is preserved in [backup/pre-independent-main-2026-12-14](https://github.com/rishi-2005-code/NEXORA-AI/tree/backup/pre-independent-main-2026-12-14). No live patient records or legacy credentials were transferred. Native device support, verified provider delivery, production feature parity and clinical/security acceptance remain outstanding. Do not use this preview with real patient information or rely on it for emergencies.
 
-## Troubleshooting
+See [React cutover](docs/react-cutover.md), [migration plan](docs/independent-migration.md), and [acceptance checklist](docs/advanced-acceptance-checklist.md) for details. Some historical documents describe the legacy implementation and are not instructions for the current main branch.
 
-| Problem | Fix |
-| --- | --- |
-| Gradle sync times out downloading Gradle | Try a different network, or download the Gradle zip manually and set **Settings → Build Tools → Gradle → Distribution** to **Local installation** |
-| `EPERM: operation not permitted, rmdir` during `npx cap sync` | Move the project out of OneDrive, end leftover `java.exe` processes, delete the `android` folder, and run `npx cap add android` again |
-| Android Studio opens an old copy of the project | Use **File → Close Project**, then open the correct `android` folder |
-| App opens to a blank screen | Make sure `index.html` and `assets` exist in `android/app/src/main/assets/public`, or use `server.url` |
-| Login ends at `localhost` / "site can't be reached" | Use the `server.url` setup above |
+### Android and iOS
 
----
+The manual GitHub Actions build workflows package an independent staging launcher. Supply the independent HTTPS staging origin, not a legacy hostname. This is not a full native port; see [mobile staging instructions](docs/mobile-independent.md) for limitations and signing requirements.
 
 ## Links
 
@@ -188,7 +85,7 @@ NEXORA includes an optional hospital-facing workspace at `/enterprise`, with org
 
 ### OpenAI-only consultation migration
 
-Human and pet consultation now link to the [independent chat](independent/README.md#openai-only-human-and-pet-chat) on this branch. Set the backend `OPENAI_API_KEY` and optional `OPENAI_MODEL`, plus the legacy frontend `VITE_NEXORA_INDEPENDENT_URL` to the independent HTTPS origin. No Base44 fallback for Consult. AYUSH, snakebite handoff and health review now also link to independent OpenAI modules on this branch. Synthetic-data preview only; not deployed by this change.
+Human and pet consultation now link to the [independent chat](independent/README.md#openai-only-human-and-pet-chat) in the independent application. Set the server-side `OPENAI_API_KEY` and optional `OPENAI_MODEL`; use the same-origin independent application. No Base44 fallback for Consult. AYUSH, snakebite handoff and health review now also link to independent OpenAI modules on this branch. Synthetic-data preview only; not deployed by this change.
 
 ### React application independent cutover
 
