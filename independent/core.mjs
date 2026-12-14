@@ -12,7 +12,7 @@ export function clean(value, max = 120) {
 const now = () => new Date().toISOString();
 const digest = s => createHash('sha256').update(s).digest('hex');
 const passwordHash = (password, salt) => scryptSync(password, salt, 64).toString('hex');
-const roles = ['admin','clinician','operations','nurse','pharmacist'];
+const roles = ['admin','clinician','operations','nurse','pharmacist','member'];
 const clinical = ['admin','clinician','nurse'];
 const ops = ['admin','operations','nurse'];
 const allowed = (actor, roleList) => requireThat(actor && roleList.includes(actor.role), 403, 'Permission denied');
@@ -86,6 +86,11 @@ export function openStore(path = ':memory:') {
     const a=get('SELECT u.id,u.org,u.email,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?',digest(token),Date.now());
     requireThat(a,401,'Sign in required'); return a;
   };
+  const resetPassword=(email,password)=>atomic(()=>{
+    requireThat(typeof password==='string'&&password.length>=14&&password.length<=128,400,'Invalid password');
+    const u=get('SELECT id FROM users WHERE email=?',clean(email,254).toLowerCase());requireThat(u,404,'Account not found');
+    const salt=randomBytes(16).toString('hex');run('UPDATE users SET salt=?,hash=? WHERE id=?',salt,passwordHash(password,salt),u.id);run('DELETE FROM sessions WHERE user_id=?',u.id);return {ok:true};
+  });
   const logout=token=>{ if(token) run('DELETE FROM sessions WHERE token_hash=?',digest(token)); };
   const addPatient=(a,b)=>atomic(()=>{
     allowed(a,['admin','clinician','nurse']); const id=randomUUID(), alias=clean(b.alias);
@@ -247,5 +252,5 @@ export function openStore(path = ':memory:') {
     };
   };
   const verifyAudit=a=>{allowed(a,['admin']);let previous='genesis';for(const e of all('SELECT * FROM audit WHERE org=? ORDER BY seq',a.org)){if(e.previous!==previous||e.hash!==digest(JSON.stringify([e.org,e.actor,e.action,e.target,e.at,e.previous])))return false;previous=e.hash;}return true;};
-  return {db,createUser,login,actor,logout,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
+  return {db,createUser,login,actor,logout,resetPassword,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
 }

@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { personalRecords } from './personal-records.mjs';
 import { fileURLToPath } from 'node:url';
 import { openStore, requireThat, HttpError } from './core.mjs';
 import { searchKnowledge } from './knowledge.mjs';
@@ -8,6 +9,7 @@ import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules()}={}){
+  const personal=personalRecords(store.db);
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
@@ -31,6 +33,15 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
     res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     try{
       const path=new URL(req.url,origin).pathname;
+      if(req.method==='GET'&&(path==='/app'||path.startsWith('/app/'))){
+        const isAsset=/^\/app\/assets\/[A-Za-z0-9_.-]+$/.test(path);
+        const relative=isAsset?path.slice(5):'index.html';
+        if(!isAsset&&path.startsWith('/app/assets/'))return send(res,404,{error:'Asset not found'});
+        let content;try{content=await readFile(new URL('../dist/'+relative,import.meta.url));}catch{return send(res,404,{error:'React app not built. Run npm run build.'});}
+        const mime=relative.endsWith('.js')?'text/javascript':relative.endsWith('.css')?'text/css':relative.endsWith('.svg')?'image/svg+xml':relative.endsWith('.woff2')?'font/woff2':relative.endsWith('.png')?'image/png':'text/html';
+        res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        res.writeHead(200,{'Content-Type':mime,'Cache-Control':isAsset?'public, max-age=31536000, immutable':'no-store'});return res.end(content);
+      }
       if(req.method==='GET'&&['/','/app.js','/style.css','/chat','/chat.js','/modules','/modules.js'].includes(path)){
         const name=path==='/'?'index.html':path==='/chat'?'chat.html':path==='/modules'?'modules.html':path.slice(1);
         const content=await readFile(new URL(name,publicRoot));
@@ -51,6 +62,9 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&path==='/api/logout'){store.logout(token(req));res.setHeader('Set-Cookie',cookie('',0));return send(res,200,{ok:true});}
       const actor=store.actor(token(req));
       if(req.method==='GET'&&path==='/api/me')return send(res,200,actor);
+      if(req.method==='GET'&&path==='/api/personal/export')return send(res,200,personal.exportMine(actor));
+      const personalActions={'/api/personal/list':'list','/api/personal/create':'create','/api/personal/update':'update','/api/personal/delete':'remove','/api/personal/import':'importMine'};
+      if(req.method==='POST'&&Object.hasOwn(personalActions,path))return send(res,200,personal[personalActions[path]](actor,await parse(req)));
       if(req.method==='GET'&&path==='/api/workspace')return send(res,200,store.snapshot(actor));
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
       const aiRoutes={'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
@@ -78,6 +92,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   if(process.argv[2]==='create-user'){
     const {NEXORA_ORG:org,NEXORA_EMAIL:email,NEXORA_PASSWORD:password,NEXORA_ROLE:role='admin'}=process.env;
     store.createUser({org,email,password,role});console.log('Account created');store.db.close();
+  }else if(process.argv[2]==='reset-password'){
+    store.resetPassword(process.env.NEXORA_EMAIL,process.env.NEXORA_PASSWORD);console.log('Password reset and sessions revoked');store.db.close();
   }else{
     const port=Number(process.env.PORT||8080),origin=process.env.NEXORA_ORIGIN||'http://127.0.0.1:'+port;
     const server=makeServer(store,{origin,secure:origin.startsWith('https:')});
