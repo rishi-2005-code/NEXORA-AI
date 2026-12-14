@@ -4,6 +4,7 @@ import {
   assertBedCanBeAllocated,
   summarizeHospitalOperations
 } from "../../../src/lib/hospitalWorkflow.mjs";
+import { calculateInvoiceTotals } from "../../../src/lib/hospitalWorkflow.mjs";
 
 const ROLES = [
   "hospital_admin", "clinician", "nurse", "pharmacist", "operations", "analyst",
@@ -468,6 +469,174 @@ export default async function(request) {
       await service.entities.RadiologyOrder.update(report.radiology_order_id, { status: "reported" });
       await audit("radiology_report.finalized", "RadiologyReport", report.id, { radiology_order_id: report.radiology_order_id });
       return json({ radiology_report: updated });
+    }
+
+
+    if (body.action === "stock_item_create") {
+      assertRole(INVENTORY);
+      const sku = req(body.sku, "SKU", 80);
+      const existing = await service.entities.StockItem.filter({ organization_id: orgId }, "-created_date", 500);
+      if (existing.some((item) => item.sku.toLowerCase() === sku.toLowerCase())) throw new Error("A stock item with this SKU already exists in the organization.");
+      const item = await service.entities.StockItem.create({
+        organization_id: orgId, facility_id: facilityId, sku,
+        name: req(body.name, "Item name", 160), generic_name: txt(body.generic_name, 160),
+        strength: txt(body.strength, 80), dosage_form: txt(body.dosage_form, 80),
+        batch_number: txt(body.batch_number, 100), expiry_date: txt(body.expiry_date, 10),
+        manufacturer: txt(body.manufacturer, 160), unit_of_measure: txt(body.unit_of_measure, 30) || "unit",
+        on_hand_quantity: 0, reorder_level: Math.max(0, Number(body.reorder_level) || 0),
+        unit_cost: Math.max(0, Number(body.unit_cost) || 0),
+        selling_price: Math.max(0, Number(body.selling_price) || 0), status: "active"
+      });
+      await audit("stock_item.created", "StockItem", item.id, { sku });
+      return json({ stock_item: item });
+    }
+
+    if (body.action === "stock_movement_record") {
+      assertRole(INVENTORY);
+      const item = await findScoped("StockItem", req(body.stock_item_id, "Stock item", 120));
+      if (!item || item.status !== "active") throw new Error("An active stock item in this organization is required.");
+      const movementType = ["receive", "return", "dispense", "adjustment_increase", "adjustment_decrease", "write_off"].includes(body.movement_type)
+        ? body.movement_type : "";
+      if (!movementType) throw new Error("Select a supported stock movement type.");
+      const quantity = Number(body.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) throw new Error("Quantity must be a whole number between 1 and 1000000.");
+      let medicationOrder = null;
+      if (movementType === "dispense") {
+        medicationOrder = await findScoped("MedicationOrder", req(body.medication_order_id, "Verified medication order", 120));
+        if (!medicationOrder || medicationOrder.verification_status !== "verified" || medicationOrder.dispensing_status === "dispensed") {
+          throw new Error("Only a verified, not-yet-dispensed medication order can be dispensed.");
+        }
+        if (item.generic_name && item.generic_name.toLowerCase() !== medicationOrder.medicine_name.toLowerCase()) {
+          throw new Error("The selected stock item does not match the prescribed medicine name.");
+        }
+        if (medicationOrder.patient_record_id !== txt(body.patient_record_id, 120)) {
+          throw new Error("The patient reference does not match the medication order.");
+        }
+      }
+      const before = Math.max(0, Number(item.on_hand_quantity) || 0);
+      const increase = ["receive", "return", "adjustment_increase"].includes(movementType);
+      const after = increase ? before + quantity : before - quantity;
+      if (after < 0) throw new Error("Insufficient stock. This movement would make inventory negative.");
+      await service.entities.StockItem.update(item.id, { on_hand_quantity: after });
+      try {
+        const movement = await service.entities.StockMovement.create({
+          organization_id: orgId, facility_id: item.facility_id || facilityId,
+          stock_item_id: item.id, movement_type: movementType,
+          quantity, quantity_before: before, quantity_after: after,
+          unit_cost: Math.max(0, Number(body.unit_cost) || Number(item.unit_cost) || 0),
+          reference_number: txt(body.reference_number, 120),
+          medication_order_id: medicationOrder?.id || "",
+          patient_record_id: medicationOrder?.patient_record_id || "",
+          notes: txt(body.notes, 1000), performed_by: actor.id, performed_at: new Date().toISOString()
+        });
+        if (medicationOrder) {
+          await service.entities.MedicationOrder.update(medicationOrder.id, { dispensing_status: "dispensed" });
+        }
+        await audit("stock.movement_recorded", "StockMovement", movement.id, { stock_item_id: item.id, movement_type: movementType, quantity, quantity_after: after });
+        return json({ stock_movement: movement, quantity_after: after });
+      } catch (error) {
+        await service.entities.StockItem.update(item.id, { on_hand_quantity: before });
+        throw error;
+      }
+    }
+
+    if (body.action === "invoice_create") {
+      assertRole(BILLING);
+      const patient = await ensurePatient(req(body.patient_record_id, "Patient", 120));
+      const encounterId = txt(body.encounter_id, 120);
+      let encounter = null;
+      if (encounterId) {
+        encounter = await getEncounter(encounterId);
+        if (!encounter || encounter.patient_record_id !== patient.id) throw new Error("The encounter must belong to the selected patient.");
+      }
+      const totals = calculateInvoiceTotals(body.line_items, {
+        discount_amount: body.discount_amount ?? 0,
+        tax_rate: body.tax_rate ?? 0
+      });
+      const invoice = await service.entities.HospitalInvoice.create({
+        organization_id: orgId, facility_id: facilityId, patient_record_id: patient.id,
+        encounter_id: encounter?.id || "", invoice_number: number("INV"),
+        line_items_json: JSON.stringify(totals.items), currency: "INR",
+        subtotal: totals.subtotal, discount_amount: totals.discount_amount,
+        tax_rate: totals.tax_rate, tax_amount: totals.tax_amount, total: totals.total,
+        amount_paid: 0, status: "issued", due_date: txt(body.due_date, 10),
+        notes: txt(body.notes, 1000), created_by: actor.id
+      });
+      await audit("invoice.issued", "HospitalInvoice", invoice.id, { invoice_number: invoice.invoice_number, total: invoice.total, currency: "INR" });
+      return json({ invoice });
+    }
+
+    if (body.action === "invoice_payment_record") {
+      assertRole(BILLING);
+      const invoice = await findScoped("HospitalInvoice", req(body.invoice_id, "Invoice", 120));
+      if (!invoice || invoice.status === "void") throw new Error("An active invoice in this organization is required.");
+      const amount = Number(body.amount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > Number(invoice.total)) throw new Error("Payment amount must be positive and cannot exceed the invoice total.");
+      const remaining = Math.round((Number(invoice.total) - Number(invoice.amount_paid || 0) + Number.EPSILON) * 100) / 100;
+      if (amount > remaining) throw new Error("Payment exceeds the outstanding invoice balance.");
+      const payment = await service.entities.InvoicePayment.create({
+        organization_id: orgId, facility_id: invoice.facility_id || facilityId,
+        invoice_id: invoice.id, payment_reference: number("PAY"), amount, currency: "INR",
+        payment_method: ["cash", "card", "upi", "bank_transfer", "insurance", "other"].includes(body.payment_method) ? body.payment_method : "other",
+        transaction_reference: txt(body.transaction_reference, 160),
+        received_at: new Date().toISOString(), received_by: actor.id, notes: txt(body.notes, 1000)
+      });
+      const newPaid = Math.round((Number(invoice.amount_paid || 0) + amount + Number.EPSILON) * 100) / 100;
+      try {
+        const status = newPaid >= Number(invoice.total) ? "paid" : "partially_paid";
+        await service.entities.HospitalInvoice.update(invoice.id, { amount_paid: newPaid, status });
+      } catch (error) {
+        // The payment row is retained for reconciliation if the invoice update fails.
+        await audit("invoice.payment_reconciliation_required", "InvoicePayment", payment.id, { invoice_id: invoice.id, amount });
+        throw error;
+      }
+      await audit("invoice.payment_recorded", "InvoicePayment", payment.id, { invoice_id: invoice.id, amount, payment_method: payment.payment_method });
+      return json({ payment, amount_paid: newPaid, outstanding_balance: Math.max(0, Number(invoice.total) - newPaid) });
+    }
+
+    if (body.action === "insurance_claim_create") {
+      assertRole(BILLING);
+      const invoice = await findScoped("HospitalInvoice", req(body.invoice_id, "Invoice", 120));
+      if (!invoice || invoice.status === "void") throw new Error("An active invoice is required for an insurance claim.");
+      const patient = await ensurePatient(invoice.patient_record_id);
+      const existingClaims = await service.entities.InsuranceClaim.filter({ organization_id: orgId, invoice_id: invoice.id }, "-created_date", 50);
+      if (existingClaims.some((item) => !["rejected", "settled"].includes(item.status))) throw new Error("An open claim already exists for this invoice.");
+      const claimAmount = Number(body.claimed_amount);
+      if (!Number.isFinite(claimAmount) || claimAmount <= 0 || claimAmount > Number(invoice.total)) throw new Error("Claimed amount must be greater than zero and no more than the invoice total.");
+      const claim = await service.entities.InsuranceClaim.create({
+        organization_id: orgId, facility_id: invoice.facility_id || facilityId,
+        patient_record_id: patient.id, invoice_id: invoice.id,
+        claim_number: number("CLM"), insurer_name: req(body.insurer_name, "Insurer name", 160),
+        policy_number: txt(body.policy_number, 120), preauthorization_reference: txt(body.preauthorization_reference, 160),
+        claimed_amount: claimAmount, approved_amount: 0, status: "draft",
+        insurer_reference: "", decision_note: "", updated_by: actor.id
+      });
+      await audit("insurance_claim.created", "InsuranceClaim", claim.id, { invoice_id: invoice.id, claimed_amount: claimAmount });
+      return json({ insurance_claim: claim });
+    }
+
+    if (body.action === "insurance_claim_update") {
+      assertRole(BILLING);
+      const claim = await findScoped("InsuranceClaim", req(body.claim_id, "Insurance claim", 120));
+      if (!claim) return json({ error: "Insurance claim not found." }, 404);
+      const allowed = ["submitted", "acknowledged", "under_review", "approved", "partially_approved", "rejected", "settled"];
+      const status = allowed.includes(body.status) ? body.status : "";
+      if (!status) throw new Error("Select a supported claim status.");
+      if (["rejected", "settled"].includes(claim.status)) throw new Error("Rejected or settled claims are closed; create a new claim for any resubmission.");
+      const approvedAmount = body.approved_amount === undefined || body.approved_amount === "" ? Number(claim.approved_amount || 0) : Number(body.approved_amount);
+      if (!Number.isFinite(approvedAmount) || approvedAmount < 0 || approvedAmount > Number(claim.claimed_amount)) {
+        throw new Error("Approved amount must be between zero and the claimed amount.");
+      }
+      if (status === "approved" && approvedAmount <= 0) throw new Error("An approved claim requires a positive approved amount.");
+      const updated = await service.entities.InsuranceClaim.update(claim.id, {
+        status, approved_amount: approvedAmount,
+        insurer_reference: txt(body.insurer_reference, 160) || claim.insurer_reference || "",
+        decision_note: txt(body.decision_note, 1000),
+        submitted_at: status === "submitted" ? new Date().toISOString() : claim.submitted_at || "",
+        updated_by: actor.id
+      });
+      await audit("insurance_claim.status_updated", "InsuranceClaim", claim.id, { status, approved_amount: approvedAmount });
+      return json({ insurance_claim: updated });
     }
 
     return json({ error: "Unsupported hospital operations action." }, 400);

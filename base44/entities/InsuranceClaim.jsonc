@@ -1,0 +1,68 @@
+{
+  "name": "InsuranceClaim",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "invoice_id": {
+      "type": "string",
+      "required": true
+    },
+    "claim_number": {
+      "type": "string",
+      "required": true
+    },
+    "insurer_name": {
+      "type": "string",
+      "required": true
+    },
+    "policy_number": {
+      "type": "string"
+    },
+    "preauthorization_reference": {
+      "type": "string"
+    },
+    "claimed_amount": {
+      "type": "number"
+    },
+    "approved_amount": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "submitted",
+        "acknowledged",
+        "under_review",
+        "approved",
+        "partially_approved",
+        "rejected",
+        "settled"
+      ],
+      "default": "draft"
+    },
+    "insurer_reference": {
+      "type": "string"
+    },
+    "decision_note": {
+      "type": "string"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_by": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "StockMovement",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "stock_item_id": {
+      "type": "string",
+      "required": true
+    },
+    "movement_type": {
+      "type": "string",
+      "enum": [
+        "receive",
+        "return",
+        "dispense",
+        "adjustment_increase",
+        "adjustment_decrease",
+        "write_off"
+      ],
+      "required": true
+    },
+    "quantity": {
+      "type": "number",
+      "required": true
+    },
+    "quantity_before": {
+      "type": "number"
+    },
+    "quantity_after": {
+      "type": "number"
+    },
+    "unit_cost": {
+      "type": "number"
+    },
+    "reference_number": {
+      "type": "string"
+    },
+    "medication_order_id": {
+      "type": "string"
+    },
+    "patient_record_id": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "performed_by": {
+      "type": "string"
+    },
+    "performed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

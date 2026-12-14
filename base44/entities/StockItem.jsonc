@@ -1,0 +1,69 @@
+{
+  "name": "StockItem",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "sku": {
+      "type": "string",
+      "required": true
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "generic_name": {
+      "type": "string"
+    },
+    "strength": {
+      "type": "string"
+    },
+    "dosage_form": {
+      "type": "string"
+    },
+    "batch_number": {
+      "type": "string"
+    },
+    "expiry_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "manufacturer": {
+      "type": "string"
+    },
+    "unit_of_measure": {
+      "type": "string",
+      "default": "unit"
+    },
+    "on_hand_quantity": {
+      "type": "number",
+      "default": 0
+    },
+    "reorder_level": {
+      "type": "number",
+      "default": 0
+    },
+    "unit_cost": {
+      "type": "number",
+      "default": 0
+    },
+    "selling_price": {
+      "type": "number",
+      "default": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive",
+        "quarantined"
+      ],
+      "default": "active"
+    }
+  }
+}
