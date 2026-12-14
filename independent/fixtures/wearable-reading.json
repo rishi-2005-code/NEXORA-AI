@@ -1,0 +1,15 @@
+{
+  "synthetic": true,
+  "readings": [
+    {
+      "type": "heart_rate",
+      "value": 72,
+      "unit": "bpm"
+    },
+    {
+      "type": "spo2",
+      "value": 98,
+      "unit": "%"
+    }
+  ]
+}

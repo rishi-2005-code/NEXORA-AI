@@ -58,6 +58,7 @@ async function refresh(){
     form('Save advanced fictional record (see docs/advanced-workstreams.md)','advanced/save',[['Kind',choice('kind',advancedKinds.map(k=>[k,k]))],['DEMO reference',field('ref')],['JSON data',Object.assign(el('textarea'),{name:'data',rows:6,required:true})]],x=>({kind:x.kind,ref:x.ref,data:JSON.parse(x.data),synthetic:true}),true);
     form('List advanced records','advanced/list',[['Kind',choice('kind',advancedKinds.map(k=>[k,k]))]],x=>x,true);
   }
+  if(is('admin','pharmacist'))form('Place fictional pharmacy batch on recall hold','advanced/pharmacy/recall',[['Batch record ID',field('id')],['Recall reason',field('reason')]],x=>x,true);
   if(is('admin','operations')){
     d.commandCentre=await api('advanced/dashboard');
     form('Advance emergency drill only (no delivery)','advanced/drill',[['Drill ID',field('id')],['State',choice('state',['cancelled','acknowledged','escalated','closed'].map(x=>[x,x]))]],x=>x,true);

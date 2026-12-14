@@ -104,7 +104,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='POST'&&path==='/api/audit/anchor/verify')return send(res,200,{valid:verifyAuditAnchor(store,actor,await parse(req),process.env.NEXORA_AUDIT_ANCHOR_KEY)});
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
       if(req.method==='GET'&&path==='/api/advanced/dashboard')return send(res,200,advanced.dashboard(actor));
-      const advancedRoutes={'/api/advanced/save':'save','/api/advanced/list':'list','/api/advanced/drill':'drill','/api/advanced/timeline':'timeline'};
+      const advancedRoutes={'/api/advanced/save':'save','/api/advanced/list':'list','/api/advanced/drill':'drill','/api/advanced/timeline':'timeline','/api/advanced/pharmacy/recall':'recallBatch'};
       if(req.method==='POST'&&Object.hasOwn(advancedRoutes,path))return send(res,200,advanced[advancedRoutes[path]](actor,await parse(req)));
       if(req.method==='POST'&&path==='/api/interop/india/preflight')return send(res,200,preflightIndiaDocument(actor,await parse(req)));
       if(req.method==='POST'&&path==='/api/interop/smart/discover')return send(res,200,await smartDiscovery(actor,await parse(req)));
