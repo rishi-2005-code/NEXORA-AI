@@ -5,7 +5,7 @@ import { summarizeAIQualityReviews } from "../../../src/lib/aiQualityMetrics.mjs
 import { summarizeIntegrationHealth } from "../../../src/lib/integrationHealth.mjs";
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 
-const ROLES = ['hospital_admin', 'clinician', 'nurse', 'pharmacist', 'operations', 'analyst'];
+const ROLES = ['hospital_admin', 'clinician', 'nurse', 'pharmacist', 'operations', 'analyst', 'receptionist', 'admissions_officer', 'lab_technician', 'radiologist', 'billing_officer', 'inventory_manager'];
 const ADMIN = ['hospital_admin'];
 const CLINICAL = ['hospital_admin', 'clinician'];
 const PATIENT_READ = ['hospital_admin', 'clinician', 'nurse'];
@@ -209,19 +209,33 @@ export default async function(request) {
       const patient = matchingPatients.find((item) => item.id === current.patient_record_id);
       if (!patient) return json({ error: 'Patient record not found in this organization.' }, 404);
 
-      const [appointments, vitals, medicationOrders, medicationSafetyAssessments, clinicalReviews,
-        consents, imagingStudies, clinicalTasks, emergencyIncidents, aiQualityReviews, telehealthSessions, clinicalResources] = await Promise.all([
+      const [appointments, encounters, admissions, vitals, medicationOrders, medicationSafetyAssessments, clinicalReviews,
+        clinicalNotes, labOrders, labSpecimens, labResults, radiologyOrders, radiologyReports, consents, imagingStudies,
+        clinicalTasks, emergencyIncidents, aiQualityReviews, telehealthSessions, hospitalInvoices, invoicePayments,
+        insuranceClaims, stockMovements, clinicalResources] = await Promise.all([
         service.entities.Appointment.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.Encounter.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.Admission.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.Vital.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.MedicationOrder.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.MedicationSafetyAssessment.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.ClinicalReview.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.ClinicalNote.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.LabOrder.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.LabSpecimen.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.LabResult.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.RadiologyOrder.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.RadiologyReport.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.PatientConsent.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.ImagingStudy.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.ClinicalTask.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.EmergencyIncident.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.AIQualityReview.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.TelehealthSession.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.HospitalInvoice.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.InvoicePayment.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.InsuranceClaim.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.StockMovement.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
         service.entities.ClinicalResource.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250)
       ]);
       const key = Deno.env.get('NEXORA_PHI_ENCRYPTION_KEY') || '';
@@ -244,16 +258,17 @@ export default async function(request) {
         request: current,
         patient,
         generatedAt,
-        appointments, vitals,
+        appointments, encounters, admissions, vitals,
         medication_orders: medicationOrders,
         medication_safety_assessments: medicationSafetyAssessments,
-        clinical_reviews: clinicalReviews,
-        consents,
-        imaging_studies: imagingStudies,
-        clinical_tasks: clinicalTasks,
-        emergency_incidents: emergencyIncidents,
-        ai_quality_reviews: aiQualityReviews,
-        telehealth_sessions: telehealthSessions,
+        clinical_reviews: clinicalReviews, clinical_notes: clinicalNotes,
+        lab_orders: labOrders, lab_specimens: labSpecimens, lab_results: labResults,
+        radiology_orders: radiologyOrders, radiology_reports: radiologyReports,
+        consents, imaging_studies: imagingStudies,
+        clinical_tasks: clinicalTasks, emergency_incidents: emergencyIncidents,
+        ai_quality_reviews: aiQualityReviews, telehealth_sessions: telehealthSessions,
+        hospital_invoices: hospitalInvoices, invoice_payments: invoicePayments,
+        insurance_claims: insuranceClaims, stock_movements: stockMovements,
         clinical_resources: decryptedResources
       });
       const recordCounts = Object.fromEntries(Object.entries(exportPackage.records).map(([name, rows]) => [name, rows.length]));

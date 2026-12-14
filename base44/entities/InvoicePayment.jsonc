@@ -1,0 +1,18 @@
+{
+  "name": "InvoicePayment",
+  "type": "object",
+  "properties": {
+    "organization_id": { "type": "string", "required": true },
+    "facility_id": { "type": "string" },
+    "invoice_id": { "type": "string", "required": true },
+    "patient_record_id": { "type": "string", "required": true },
+    "payment_reference": { "type": "string", "required": true },
+    "amount": { "type": "number", "required": true },
+    "currency": { "type": "string", "default": "INR" },
+    "payment_method": { "type": "string", "enum": ["cash", "card", "upi", "bank_transfer", "insurance", "other"], "default": "other" },
+    "transaction_reference": { "type": "string" },
+    "received_at": { "type": "string", "format": "date-time" },
+    "received_by": { "type": "string" },
+    "notes": { "type": "string" }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "name": "LabResult",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "lab_order_id": {
+      "type": "string",
+      "required": true
+    },
+    "lab_specimen_id": {
+      "type": "string",
+      "required": true
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "analyte": {
+      "type": "string",
+      "required": true
+    },
+    "value": {
+      "type": "string"
+    },
+    "numeric_value": {
+      "type": "number"
+    },
+    "unit": {
+      "type": "string"
+    },
+    "reference_range": {
+      "type": "string"
+    },
+    "abnormal_flag": {
+      "type": "string",
+      "enum": [
+        "none",
+        "low",
+        "high",
+        "critical",
+        "unknown"
+      ],
+      "default": "unknown"
+    },
+    "method": {
+      "type": "string"
+    },
+    "comments": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "verified",
+        "amended"
+      ],
+      "default": "draft"
+    },
+    "entered_by": {
+      "type": "string"
+    },
+    "verified_by": {
+      "type": "string"
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

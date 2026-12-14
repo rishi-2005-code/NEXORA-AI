@@ -1,0 +1,64 @@
+{
+  "name": "Encounter",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "encounter_number": {
+      "type": "string",
+      "required": true
+    },
+    "encounter_type": {
+      "type": "string",
+      "enum": [
+        "outpatient",
+        "inpatient",
+        "emergency"
+      ],
+      "required": true
+    },
+    "encounter_date": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "department": {
+      "type": "string"
+    },
+    "chief_complaint": {
+      "type": "string"
+    },
+    "provider_user_id": {
+      "type": "string"
+    },
+    "provider_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "checked_in",
+        "waiting",
+        "in_consultation",
+        "completed",
+        "cancelled"
+      ],
+      "default": "checked_in"
+    },
+    "source_appointment_id": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    }
+  }
+}

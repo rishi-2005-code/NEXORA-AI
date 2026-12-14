@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildFhirCollectionBundle, buildFhirTransactionBundle, fromFhirPatientResource,
+  SUPPORTED_FHIR_RESOURCE_TYPES, buildFhirCollectionBundle, buildFhirTransactionBundle, fromFhirPatientResource,
   getFhirPatientReference, validateFhirBundle
 } from "../src/lib/fhirEnterprise.mjs";
 
@@ -41,4 +41,10 @@ test("builds a FHIR transaction Bundle using PUT resource requests", () => {
   assert.deepEqual(identified.entry[0].request, { method: "PUT", url: "Observation/OBS-22" });
   const collection = buildFhirCollectionBundle({ id: "p1", patient_name: "Asha Rao", mrn: "MRN-100" }, []);
   assert.equal(collection.entry[0].resource.resourceType, "Patient");
+});
+
+test("includes the additional R4 resources used by hospital workflows and claims", () => {
+  for (const resourceType of ["Specimen", "ImagingStudy", "Coverage", "Claim", "Invoice", "ExplanationOfBenefit"]) {
+    assert.ok(SUPPORTED_FHIR_RESOURCE_TYPES.includes(resourceType), resourceType + " should be supported.");
+  }
 });

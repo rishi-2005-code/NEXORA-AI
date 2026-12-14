@@ -1,0 +1,43 @@
+{
+  "name": "Facility",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_code": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "facility_type": {
+      "type": "string",
+      "enum": [
+        "hospital",
+        "clinic",
+        "diagnostic_center",
+        "day_care",
+        "other"
+      ],
+      "default": "hospital"
+    },
+    "address": {
+      "type": "string"
+    },
+    "timezone": {
+      "type": "string",
+      "default": "Asia/Kolkata"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive"
+      ],
+      "default": "active"
+    }
+  }
+}

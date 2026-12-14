@@ -1,0 +1,46 @@
+{
+  "name": "Ward",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string",
+      "required": true
+    },
+    "ward_code": {
+      "type": "string",
+      "required": true
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "ward_type": {
+      "type": "string",
+      "enum": [
+        "general",
+        "icu",
+        "emergency",
+        "maternity",
+        "pediatric",
+        "isolation",
+        "other"
+      ],
+      "default": "general"
+    },
+    "floor": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive"
+      ],
+      "default": "active"
+    }
+  }
+}

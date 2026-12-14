@@ -11,6 +11,7 @@ NEXORA AI (LifeLine Dynamics) is a health companion app that brings AI-assisted 
 - **One Health Care Planner**: human and pet follow-up tasks, overdue/weekly summaries, completion history, account-scoped encrypted local snapshots and privacy-minimized calendar export. No LLM integration calls. User-entered schedules only; no automatic notifications or clinical recommendations.
 
 - **Hospital Enterprise Workspace**: patient and staff operations, FHIR quality reporting, integration reliability history, clinician-entered AI governance metrics, audited patient-data export preparation and privacy request tracking ([enterprise guide](docs/healthcare-enterprise.md))
+- **HIS Core**: multi-facility, OPD/IPD encounter registration, bed and admission/transfer/discharge workflows, signed clinical notes, lab specimen/result worklists, radiology report workflow, pharmacy inventory/dispensing, invoices, payments, insurance-claim tracking and a bounded hospital command centre ([HIS Core implementation notes](docs/healthcare-enterprise.md#hospital-information-system-core-his-core))
 
 - **NEXORA Health Intelligence**: [six-feature workspace documentation](docs/health-intelligence.md), including graph, baseline, AI visit review, searchable memory, encrypted passport, and event analytics
 

@@ -1,0 +1,49 @@
+{
+  "name": "RadiologyReport",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "radiology_order_id": {
+      "type": "string",
+      "required": true
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "report_text": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "string"
+    },
+    "impression": {
+      "type": "string"
+    },
+    "comparison": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "final",
+        "amended"
+      ],
+      "default": "draft"
+    },
+    "radiologist_user_id": {
+      "type": "string"
+    },
+    "signed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

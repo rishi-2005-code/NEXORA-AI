@@ -1,0 +1,60 @@
+{
+  "name": "Admission",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "encounter_id": {
+      "type": "string",
+      "required": true
+    },
+    "admission_number": {
+      "type": "string",
+      "required": true
+    },
+    "ward_id": {
+      "type": "string",
+      "required": true
+    },
+    "bed_id": {
+      "type": "string",
+      "required": true
+    },
+    "admitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "admitting_user_id": {
+      "type": "string"
+    },
+    "admission_reason": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "admitted",
+        "transferred",
+        "discharged",
+        "cancelled"
+      ],
+      "default": "admitted"
+    },
+    "discharged_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "discharge_note": {
+      "type": "string"
+    }
+  }
+}

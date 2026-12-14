@@ -1,7 +1,10 @@
 export const SUPPORTED_FHIR_RESOURCE_TYPES = Object.freeze([
-  "Patient", "Encounter", "Observation", "Condition", "AllergyIntolerance",
-  "MedicationRequest", "DiagnosticReport", "ServiceRequest", "DocumentReference",
-  "Procedure", "Immunization", "Device", "CarePlan", "CareTeam"
+  "Patient", "Organization", "Location", "Practitioner", "PractitionerRole",
+  "Encounter", "Observation", "Condition", "AllergyIntolerance", "MedicationRequest",
+  "MedicationAdministration", "MedicationDispense", "DiagnosticReport", "ServiceRequest",
+  "Specimen", "ImagingStudy", "DocumentReference", "Procedure", "Immunization",
+  "Device", "CarePlan", "CareTeam", "Coverage", "Claim", "Account", "ChargeItem",
+  "Invoice", "ExplanationOfBenefit"
 ]);
 
 const text = (value) => typeof value === "string" ? value.trim() : "";

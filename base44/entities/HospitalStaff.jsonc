@@ -7,7 +7,7 @@
     "facility_id": { "type": "string" },
     "display_name": { "type": "string" },
     "email": { "type": "string" },
-    "role": { "type": "string", "enum": ["hospital_admin", "clinician", "nurse", "pharmacist", "operations", "analyst"], "required": true },
+    "role": { "type": "string", "enum": ["hospital_admin", "clinician", "nurse", "pharmacist", "operations", "analyst", "receptionist", "admissions_officer", "lab_technician", "radiologist", "billing_officer", "inventory_manager"], "required": true },
     "specialty": { "type": "string" },
     "status": { "type": "string", "enum": ["invited", "active", "suspended"], "default": "invited" }
   }
