@@ -38,6 +38,7 @@ $('listen-command').addEventListener('click',()=>listen('command'));
 $('listen-caption').addEventListener('click',()=>listen('caption'));
 $('stop-listening').addEventListener('click',stopListening);
 $('recognition-language').addEventListener('change',stopListening);
+$('use-caption').addEventListener('click',()=>{stopListening();stopAudio();const text=limitMessage(caption.value);if(!text){status.textContent='Enter or transcribe a phrase first.';caption.focus();return;}lang.value=$('recognition-language').value==='hi-IN'?'hi-IN':'en-IN';renderPhrases();show(text);status.textContent='Transcript copied to the communication board on this page only.';message.focus();});
 $('clear-caption').addEventListener('click',()=>{stopListening();caption.value='';caption.focus();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopListening();stopAudio();}});
 window.addEventListener('pagehide',()=>{stopListening();stopAudio();message.value='';caption.value='';$('command').value='';display.textContent='Choose a phrase or type a message.';$('open-destination').hidden=true;$('command-result').textContent='';});
