@@ -61,6 +61,21 @@ async function refresh(){
   if(is('admin','pharmacist'))form('Place fictional pharmacy batch on recall hold','advanced/pharmacy/recall',[['Batch record ID',field('id')],['Recall reason',field('reason')]],x=>x,true);
   if(is('admin','operations')){
     d.commandCentre=await api('advanced/dashboard');
+    d.qualityDashboard=await api('quality/dashboard');
+    const work=(await api('quality/list',{limit:50})).items, operators=await api('quality/operators');
+    d.qualityWork=work;
+    for(const [label,value] of [['Open quality work',d.qualityDashboard.open],['Overdue quality work',d.qualityDashboard.overdue],['Closed within SLA',d.qualityDashboard.closedOnTime]]){const a=el('article');a.append(el('h3',label),el('strong',String(value)));$('metrics').append(a);}
+    const workChoice=(rows)=>choice('id',rows.map(w=>[w.id,w.ref+' · '+w.title+' · '+w.state]));
+    const note=()=>Object.assign(el('textarea'),{name:'note',rows:3,required:true,maxLength:500});
+    const change=(x,state)=>({...x,state,version:work.find(w=>w.id===x.id)?.version,synthetic:true});
+    form('Create fictional industrial work order','quality/create',[['DEMO reference',field('ref')],['Title',field('title')],['Category',choice('kind',['equipment_maintenance','quality_incident','supplier_issue','facility_safety','service_improvement'].map(k=>[k,k.replaceAll('_',' ')]))],['Priority',choice('priority',['urgent','high','normal','low'].map(k=>[k,k]))]],x=>({...x,synthetic:true}));
+    form('Assign work order','quality/advance',[['Open work',workChoice(work.filter(w=>w.state==='open'))],['Operator',choice('assignee',operators.map(u=>[u.id,u.email]))],['Assignment note',note()]],x=>change(x,'assigned'));
+    form('Start assigned work','quality/advance',[['Assigned work',workChoice(work.filter(w=>w.state==='assigned'&&w.assignee===me.id))],['Action note',note()]],x=>change(x,'in_progress'));
+    form('Submit corrective action for independent review','quality/advance',[['Work in progress',workChoice(work.filter(w=>w.state==='in_progress'&&w.assignee===me.id))],['Resolution and verification evidence summary',note()]],x=>change(x,'pending_review'));
+    form('Independent quality review','quality/advance',[['Pending work',workChoice(work.filter(w=>w.state==='pending_review'&&w.assignee!==me.id&&w.creator!==me.id))],['Decision',choice('state',[['closed','Approve and close'],['in_progress','Return for rework']])],['Review note',note()]],x=>change(x,x.state));
+    form('Work order audit history','quality/history',[['Work',workChoice(work)]],x=>x,true);
+    form('List quality work (paginated)','quality/list',[['Offset',field('offset','number')]],x=>({limit:50,offset:Number(x.offset)}),true);
+
     form('Advance emergency drill only (no delivery)','advanced/drill',[['Drill ID',field('id')],['State',choice('state',['cancelled','acknowledged','escalated','closed'].map(x=>[x,x]))]],x=>x,true);
   }
   if(is('admin','clinician','nurse'))form('Historical patient digital twin (no prediction)','advanced/timeline',[['Patient',choice('patientId',d.patients.map(p=>[p.id,p.alias]))]],x=>x,true);
