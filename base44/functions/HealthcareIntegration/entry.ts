@@ -233,7 +233,13 @@ export default async function(request) {
     if (action === "fhir_import_bundle") {
       assertRole(CLINICAL);
       const checked = validateFhirBundle(body.bundle);
-      if (!checked.valid) return json({ error: checked.errors.join(" ") }, 400);
+      const qualityReport = analyzeFhirBundleQuality(body.bundle);
+      if (!checked.valid || !qualityReport.valid) {
+        return json({
+          error: [...checked.errors, ...qualityReport.errors].filter((item, index, all) => all.indexOf(item) === index).join(" "),
+          quality_report: qualityReport
+        }, 400);
+      }
       const nonPatientEntries = checked.entries.filter((item) => item.resource.resourceType !== "Patient");
       const encryptionKey = env("NEXORA_PHI_ENCRYPTION_KEY");
       if (nonPatientEntries.length && !encryptionKey) {
@@ -294,17 +300,16 @@ export default async function(request) {
         importedResources += 1;
       }
       await audit("fhir.bundle_imported", "Bundle", "", { imported_patients: importedPatients, imported_resources: importedResources, unresolved_resources: unresolvedResources });
-      const quality = analyzeFhirBundleQuality(body.bundle);
       await audit("fhir.bundle_quality_assessed", "Bundle", "", {
-        total_entries: quality.counts.total_entries,
-        warning_count: quality.warnings.length,
-        unresolved_patient_reference_count: quality.unresolved_patient_reference_count
+        total_entries: qualityReport.counts.total_entries,
+        warning_count: qualityReport.warnings.length,
+        unresolved_patient_reference_count: qualityReport.unresolved_patient_reference_count
       });
       return json({
         imported_patients: importedPatients, imported_resources: importedResources,
         unresolved_resources: unresolvedResources,
         supported_resource_types: checked.entries.map((entry) => entry.resource.resourceType),
-        quality_report: quality
+        quality_report: qualityReport
       });
     }
 

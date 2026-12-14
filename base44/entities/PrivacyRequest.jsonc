@@ -12,6 +12,8 @@
     "requested_at": { "type": "string", "format": "date-time" },
     "assigned_to": { "type": "string" },
     "resolved_at": { "type": "string", "format": "date-time" },
-    "resolution_note": { "type": "string" }
+    "resolution_note": { "type": "string" },
+    "export_package_generated_at": { "type": "string", "format": "date-time" },
+    "export_package_record_counts": { "type": "string" }
   }
 }

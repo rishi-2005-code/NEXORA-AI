@@ -52,6 +52,8 @@ export default function EnterpriseDashboard() {
   const [appointment, setAppointment] = useState({ patient_record_id: "", patient_name: "", type: "in-person", specialty: "General physician", provider: "", date: "", time: "09:00" });
   const [consentForm, setConsentForm] = useState({ patient_record_id: "", consent_type: "care_delivery", purpose: "", expires_at: "", source: "digital", external_consent_reference: "" });
   const [privacyForm, setPrivacyForm] = useState({ patient_record_id: "", request_type: "access", requester_name: "", requester_contact: "", description: "" });
+  const [privacyResolutionNotes, setPrivacyResolutionNotes] = useState({});
+  const [exportingPrivacyRequestId, setExportingPrivacyRequestId] = useState("");
   const [qualityForm, setQualityForm] = useState({ clinical_review_id: "", patient_record_id: "", model_name: "", model_version: "", use_case: "Symptom triage", review_outcome: "accepted", issue_category: "", reviewer_notes: "" });
   const [medChecks, setMedChecks] = useState({});
   const [pacsPatientId, setPacsPatientId] = useState("");
@@ -108,6 +110,31 @@ export default function EnterpriseDashboard() {
     try { await invoke(action, fields); setMessage(success); await refresh(); return true; }
     catch (e) { setError(e.message || "Action failed."); return false; }
     finally { setBusy(false); }
+  };
+
+  const preparePrivacyExport = async (privacyRequest) => {
+    if (!window.confirm("Prepare a patient-data export for this access/export request? Verify the requester identity before securely delivering the downloaded file.")) return;
+    setBusy(true); setExportingPrivacyRequestId(privacyRequest.id); setError(""); setMessage("");
+    try {
+      const result = await invoke("privacy_export_package", { id: privacyRequest.id });
+      if (!result?.export_package) throw new Error("The server did not return an export package.");
+      const file = new Blob([JSON.stringify(result.export_package, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nexora-privacy-export-" + String(privacyRequest.id).replace(/[^A-Za-z0-9_-]/g, "-") + ".json";
+      a.click();
+      URL.revokeObjectURL(url);
+      const truncated = result.export_package.possibly_truncated_categories || [];
+      setMessage("Export package downloaded. The request remains in review until identity is verified, secure delivery is completed and a delivery note is recorded." +
+        (truncated.length ? " Review possible record limits in: " + truncated.join(", ") + "." : ""));
+      await refresh();
+    } catch (e) {
+      setError(e.message || "Could not prepare the patient-data export.");
+    } finally {
+      setBusy(false);
+      setExportingPrivacyRequestId("");
+    }
   };
 
   const patients = useMemo(() => data.patients.filter((p) => [p.patient_name, p.mrn, p.phone].some((v) => String(v || "").toLowerCase().includes(query.toLowerCase()))), [data.patients, query]);
@@ -382,7 +409,22 @@ export default function EnterpriseDashboard() {
         <Field label="Request details"><textarea rows="2" className={input} value={privacyForm.description} onChange={(e) => setPrivacyForm({ ...privacyForm, description: e.target.value })}/></Field>
         <button className={button} disabled={busy}>Register privacy request</button>
       </form>
-      <Table headers={["Type", "Requester", "Status", "Created", "Action"]} empty="No privacy requests recorded.">{data.privacy_requests.map((x) => <tr key={x.id}><Cell>{x.request_type}</Cell><Cell>{x.requester_name || x.requester_contact || "Not supplied"}</Cell><Cell><Badge tone={x.status === "completed" ? "green" : "amber"}>{x.status}</Badge></Cell><Cell>{x.requested_at ? new Date(x.requested_at).toLocaleDateString() : "—"}</Cell><Cell><div className="flex flex-wrap gap-1"><button className={outline} disabled={busy || x.status === "in_review"} onClick={() => run("privacy_request_update", { id: x.id, status: "in_review" }, "Request moved to review.")}>Review</button><button className={outline} disabled={busy || x.status === "completed"} onClick={() => run("privacy_request_update", { id: x.id, status: "completed", resolution_note: "Resolved by authorized privacy administrator. Record the actual response separately." }, "Request marked completed.")}>Complete</button></div></Cell></tr>)}</Table>
+      <Table headers={["Type", "Requester", "Status", "Created", "Delivery / resolution note", "Action"]} empty="No privacy requests recorded.">{data.privacy_requests.map((x) => {
+        const isExport = ["access", "export"].includes(x.request_type);
+        const note = privacyResolutionNotes[x.id] || "";
+        const canComplete = x.status === "in_review" && note.trim().length >= (isExport ? 30 : 1) && (!isExport || Boolean(x.export_package_generated_at));
+        return <tr key={x.id}>
+          <Cell>{x.request_type}</Cell><Cell>{x.requester_name || x.requester_contact || "Not supplied"}</Cell>
+          <Cell><Badge tone={x.status === "completed" ? "green" : "amber"}>{x.status}</Badge>{x.export_package_generated_at && <p className="mt-1 text-[11px] text-slate-500">Package prepared {new Date(x.export_package_generated_at).toLocaleDateString()}</p>}</Cell>
+          <Cell>{x.requested_at ? new Date(x.requested_at).toLocaleDateString() : "—"}</Cell>
+          <Cell><textarea rows="2" className={input} value={note} onChange={(e) => setPrivacyResolutionNotes((old) => ({ ...old, [x.id]: e.target.value }))} placeholder={isExport ? "After secure delivery, record the channel and date (minimum 30 characters)." : "Record actual resolution details."}/></Cell>
+          <Cell><div className="flex min-w-[150px] flex-wrap gap-1">
+            <button className={outline} disabled={busy || x.status === "in_review" || x.status === "completed"} onClick={() => run("privacy_request_update", { id: x.id, status: "in_review" }, "Request moved to review.")}>Review</button>
+            {isExport && <button className={outline} disabled={busy || x.status !== "in_review" || !x.patient_record_id || exportingPrivacyRequestId === x.id} onClick={() => preparePrivacyExport(x)}>{exportingPrivacyRequestId === x.id ? "Preparing…" : "Prepare export"}</button>}
+            <button className={button} disabled={busy || !canComplete} onClick={() => run("privacy_request_update", { id: x.id, status: "completed", resolution_note: note }, "Privacy request completion recorded. Preserve the actual delivery record.")}>Complete</button>
+          </div></Cell>
+        </tr>;
+      })}</Table>
     </section>}
     </div>;
 
