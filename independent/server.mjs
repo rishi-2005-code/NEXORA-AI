@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { personalRecords } from './personal-records.mjs';
+import { hospitalWorkflows } from './hospital-workflows.mjs';
 import { fileURLToPath } from 'node:url';
 import { openStore, requireThat, HttpError } from './core.mjs';
 import { searchKnowledge } from './knowledge.mjs';
@@ -9,7 +10,7 @@ import { createHealthModules, SNAKE_GUIDANCE } from './health-modules.mjs';
 
 const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules()}={}){
-  const personal=personalRecords(store.db);
+  const personal=personalRecords(store.db), hospital=hospitalWorkflows(store);
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
@@ -25,7 +26,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
     requireThat(b&&typeof b==='object'&&!Array.isArray(b),400,'JSON object required');return b;
   };
   const actions={
-    '/api/patients':'addPatient','/api/beds':'addBed','/api/admissions':'admit','/api/discharge':'discharge',
+    '/api/patients':'addPatient','/api/beds':'addBed','/api/admissions':'admit','/api/discharge':'discharge','/api/transfer':'transfer',
     '/api/consent':'setConsent','/api/vitals':'addVital','/api/incidents':'addIncident','/api/incidents/advance':'advanceIncident','/api/inventory':'saveStock','/api/devices':'registerDevice','/api/devices/disable':'disableDevice','/api/fhir/export':'exportFhir','/api/migration/fixture':'importFixture','/api/queue':'createQueue','/api/queue/advance':'advanceQueue'
   };
   return createServer(async(req,res)=>{
@@ -65,8 +66,10 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       if(req.method==='GET'&&path==='/api/personal/export')return send(res,200,personal.exportMine(actor));
       const personalActions={'/api/personal/list':'list','/api/personal/create':'create','/api/personal/update':'update','/api/personal/delete':'remove','/api/personal/import':'importMine'};
       if(req.method==='POST'&&Object.hasOwn(personalActions,path))return send(res,200,personal[personalActions[path]](actor,await parse(req)));
-      if(req.method==='GET'&&path==='/api/workspace')return send(res,200,store.snapshot(actor));
+      if(req.method==='GET'&&path==='/api/workspace')return send(res,200,{...store.snapshot(actor),...hospital.snapshot(actor)});
       if(req.method==='GET'&&path==='/api/audit/verify')return send(res,200,{valid:store.verifyAudit(actor)});
+      const hospitalActions={'/api/hospital/note':'createNote','/api/hospital/note/sign':'signNote','/api/hospital/diagnostic':'createDiagnostic','/api/hospital/diagnostic/advance':'advanceDiagnostic','/api/hospital/invoice':'createInvoice','/api/hospital/payment':'pay','/api/hospital/claim':'createClaim','/api/hospital/claim/advance':'advanceClaim'};
+      if(req.method==='POST'&&Object.hasOwn(hospitalActions,path))return send(res,200,hospital[hospitalActions[path]](actor,await parse(req)));
       const aiRoutes={'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
       if(req.method==='POST'&&Object.hasOwn(aiRoutes,path)){
         const time=Date.now();for(const [k,v] of chatAttempts)if(time-v.start>=60000)chatAttempts.delete(k);

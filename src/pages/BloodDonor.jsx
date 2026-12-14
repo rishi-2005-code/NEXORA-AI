@@ -38,7 +38,7 @@ export default function BloodDonor() {
     <div className="px-4 py-4 space-y-5 max-w-2xl mx-auto">
       <header>
         <h1 className="text-2xl font-bold">Blood Donor Network</h1>
-        <p className="text-sm text-white/55 mt-1">Register to be alerted when someone nearby urgently needs your blood type.</p>
+        <p className="text-sm text-white/55 mt-1">Private fictional directory only; no alerts, donor verification or emergency matching.</p>
       </header>
 
       <form onSubmit={add} className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-3">
@@ -68,12 +68,12 @@ export default function BloodDonor() {
           </div>
         </div>
         <Button type="submit" disabled={adding} className="w-full bg-[#c4793f] hover:bg-[#c4793f]/90 flex items-center gap-2">
-          <Plus className="w-4 h-4" /> {adding ? "Registering…" : "Register as donor"}
+          <Plus className="w-4 h-4" /> {adding ? "Registering…" : "Save fictional donor"}
         </Button>
       </form>
 
       <section>
-        <div className="flex items-center gap-2 mb-2"><Droplet className="w-4 h-4 text-[#c4793f]" /><h3 className="font-semibold">Available donors</h3></div>
+        <div className="flex items-center gap-2 mb-2"><Droplet className="w-4 h-4 text-[#c4793f]" /><h3 className="font-semibold">Private entries</h3></div>
         {loading ? <p className="text-sm text-white/40">Loading…</p> :
          donors.length === 0 ? <p className="text-sm text-white/40 text-center py-8">No donors registered yet.</p> :
          <div className="space-y-2">

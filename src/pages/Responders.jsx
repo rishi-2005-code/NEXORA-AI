@@ -36,7 +36,7 @@ export default function Responders() {
     <div className="px-4 py-4 space-y-5 max-w-2xl mx-auto">
       <header>
         <h1 className="text-2xl font-bold">Community Responder Network</h1>
-        <p className="text-sm text-white/55 mt-1">Off-duty doctors, nurses &amp; CPR-trained volunteers who opt in to be alerted for nearby emergencies.</p>
+        <p className="text-sm text-white/55 mt-1">Private fictional directory only; no credential verification or emergency alerts.</p>
       </header>
 
       <form onSubmit={add} className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-3">
@@ -68,12 +68,12 @@ export default function Responders() {
           </div>
         </div>
         <Button type="submit" disabled={adding} className="w-full bg-[#418E66] hover:bg-[#418E66]/90 flex items-center gap-2">
-          <Plus className="w-4 h-4" /> {adding ? "Registering…" : "Register as responder"}
+          <Plus className="w-4 h-4" /> {adding ? "Registering…" : "Save fictional responder"}
         </Button>
       </form>
 
       <section>
-        <div className="flex items-center gap-2 mb-2"><Shield className="w-4 h-4 text-[#418E66]" /><h3 className="font-semibold">Active responders</h3></div>
+        <div className="flex items-center gap-2 mb-2"><Shield className="w-4 h-4 text-[#418E66]" /><h3 className="font-semibold">Private entries</h3></div>
         {loading ? <p className="text-sm text-white/40">Loading…</p> :
          responders.length === 0 ? <p className="text-sm text-white/40 text-center py-8">No responders registered yet.</p> :
          <div className="space-y-2">

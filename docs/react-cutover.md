@@ -13,3 +13,7 @@ React enterprise routes link to the same independent workspace. Transactional be
 
 ## Run
 Node 22.13+; npm install; npm run build; provision a test account; npm run independent:start. Open http://127.0.0.1:8080/app/. For Vite development start backend with NEXORA_ORIGIN=http://localhost:5173 and use npm run dev; prefer the production-style same-origin build. Use TLS, encryption and independent security/clinical acceptance before real deployment.
+
+### Extended hospital workflows
+
+Independent APIs and staff forms now include bed transfer, author-signed notes, lab/radiology ordered–received–reported–verified states with separate reviewer, invoice totals in integer paise, idempotent payment recording with overpayment prevention, and internal claim review. New lab, radiology and billing roles are provisioned via CLI. These are not diagnostic device integrations, legal signatures, actual payments, insurer submission, or complete legacy parity. Legacy multi-facility masters, medication dispensing/stock movements, external PACS/LIS, telehealth and insurance partners remain outstanding.

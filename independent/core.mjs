@@ -12,7 +12,7 @@ export function clean(value, max = 120) {
 const now = () => new Date().toISOString();
 const digest = s => createHash('sha256').update(s).digest('hex');
 const passwordHash = (password, salt) => scryptSync(password, salt, 64).toString('hex');
-const roles = ['admin','clinician','operations','nurse','pharmacist','member'];
+const roles = ['admin','clinician','operations','nurse','pharmacist','member','lab','radiology','billing'];
 const clinical = ['admin','clinician','nurse'];
 const ops = ['admin','operations','nurse'];
 const allowed = (actor, roleList) => requireThat(actor && roleList.includes(actor.role), 403, 'Permission denied');
@@ -106,6 +106,7 @@ export function openStore(path = ':memory:') {
     const id=randomUUID();run('INSERT INTO admissions VALUES(?,?,?,?,?,NULL)',id,a.org,p.id,b.bedId,now());audit(a,'admission.create',id);return {id};
   });
   const discharge=(a,b)=>atomic(()=>{allowed(a,ops);const n=run('UPDATE admissions SET discharged_at=? WHERE org=? AND id=? AND discharged_at IS NULL',now(),a.org,b.id);requireThat(n.changes===1,404,'Active admission not found');audit(a,'admission.discharge',b.id);return {ok:true};});
+  const transfer=(a,b)=>atomic(()=>{allowed(a,ops);const q=get('SELECT * FROM admissions WHERE org=? AND id=? AND discharged_at IS NULL',a.org,b.id);requireThat(q,404,'Active admission not found');requireThat(get('SELECT id FROM beds WHERE org=? AND id=?',a.org,b.bedId),404,'Bed not found');requireThat(!get('SELECT id FROM admissions WHERE org=? AND bed_id=? AND discharged_at IS NULL',a.org,b.bedId),409,'Bed occupied');run('UPDATE admissions SET bed_id=? WHERE org=? AND id=?',b.bedId,a.org,q.id);audit(a,'admission.transfer',q.id);return {ok:true};});
   const setConsent=(a,b)=>atomic(()=>{
     allowed(a,clinical);patient(a,b.patientId);requireThat(['remote_monitoring','data_exchange'].includes(b.purpose)&&typeof b.active==='boolean',400,'Invalid consent');
     run('INSERT INTO consent VALUES(?,?,?,?,?) ON CONFLICT(org,patient_id,purpose) DO UPDATE SET active=excluded.active,changed_at=excluded.changed_at',a.org,b.patientId,b.purpose,Number(b.active),now());
@@ -252,5 +253,5 @@ export function openStore(path = ':memory:') {
     };
   };
   const verifyAudit=a=>{allowed(a,['admin']);let previous='genesis';for(const e of all('SELECT * FROM audit WHERE org=? ORDER BY seq',a.org)){if(e.previous!==previous||e.hash!==digest(JSON.stringify([e.org,e.actor,e.action,e.target,e.at,e.previous])))return false;previous=e.hash;}return true;};
-  return {db,createUser,login,actor,logout,resetPassword,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
+  return {db,audit,transfer,createUser,login,actor,logout,resetPassword,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
 }

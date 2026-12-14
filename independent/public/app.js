@@ -42,10 +42,34 @@ async function refresh(){
     const tickets=d.queue.filter(q=>q.state!=='completed');
     form('Advance queue ticket','queue/advance',[['Ticket',choice('id',tickets.map(q=>[q.id,q.department+' · '+q.state+' · '+q.id.slice(0,8)]))]],x=>({...x,state:tickets.find(q=>q.id===x.id)?.state==='waiting'?'in_service':'completed'}));
     form('Admit human patient','admissions',[['Patient',choice('patientId',d.patients.filter(p=>p.subject==='human').map(p=>[p.id,p.alias]))],['Available bed',choice('bedId',d.beds.filter(b=>!b.admission_id).map(b=>[b.id,b.label]))]]);
+    form('Transfer admission','transfer',[['Admission',choice('id',d.beds.filter(b=>b.admission_id).map(b=>[b.admission_id,b.label]))],['Available bed',choice('bedId',d.beds.filter(b=>!b.admission_id).map(b=>[b.id,b.label]))]]);
     form('Discharge','discharge',[['Active admission',choice('id',d.beds.filter(b=>b.admission_id).map(b=>[b.admission_id,b.label]))]]);
     form('Record incident (no dispatch)','incidents',[['Label',field('label')],['Category',choice('category',['workplace','household','environment','emergency_drill'].map(x=>[x,x]))]]);
     const open=d.incidents.filter(i=>i.state!=='closed');
     form('Advance incident','incidents/advance',[['Incident',choice('id',open.map(i=>[i.id,i.label+' · '+i.state]))]],x=>({...x,state:open.find(i=>i.id===x.id)?.state==='recorded'?'acknowledged':'closed'}));
+  }
+  const humanPatients=()=>choice('patientId',d.patients.filter(p=>p.subject==='human').map(p=>[p.id,p.alias]));
+  const textArea=name=>Object.assign(el('textarea'),{name,rows:4,required:true});
+  if(is('admin','clinician','nurse'))form('Draft fictional clinical note','hospital/note',[['Patient',humanPatients()],['Note',textArea('body')]]);
+  if(is('admin','clinician')){
+    form('Sign own draft note','hospital/note/sign',[['Draft',choice('id',d.notes.filter(n=>n.state==='draft'&&n.author===me.id).map(n=>[n.id,n.id.slice(0,8)]))]]);
+    form('Order fictional diagnostic','hospital/diagnostic',[['Patient',humanPatients()],['Kind',choice('kind',[['lab','Lab'],['radiology','Radiology']])],['Order label',field('label')]]);
+  }
+  if(is('admin','clinician','lab','radiology')){
+    const pending=d.diagnostics.filter(q=>q.state==='ordered');
+    form('Receive specimen / imaging work','hospital/diagnostic/advance',[['Order',choice('id',pending.map(q=>[q.id,q.kind+' · '+q.label]))]],x=>({...x,state:'received'}));
+    const received=d.diagnostics.filter(q=>q.state==='received');
+    form('Enter fictional diagnostic report','hospital/diagnostic/advance',[['Order',choice('id',received.map(q=>[q.id,q.label]))],['Report',textArea('report')]],x=>({...x,state:'reported'}));
+    const review=d.diagnostics.filter(q=>q.state==='reported'&&q.report_author!==me.id&&(is('admin','clinician')||q.kind==='radiology'&&is('radiology')));
+    form('Verify report (separate reviewer)','hospital/diagnostic/advance',[['Order',choice('id',review.map(q=>[q.id,q.label]))]],x=>({...x,state:'verified'}));
+  }
+  if(is('admin','billing','operations')){
+    form('Create fictional invoice','hospital/invoice',[['Patient ID',is('billing')?field('patientId'):humanPatients()],['Label',field('label')],['Amount in paise',field('amountPaise','number')]],x=>({...x,amountPaise:Number(x.amountPaise)}));
+    const invoices=()=>choice('invoiceId',d.invoices.map(i=>[i.id,i.label+' · '+i.amount_paise+' paise']));
+    form('Record fictional payment (no charge)','hospital/payment',[['Invoice',invoices()],['Reference',field('reference')],['Amount in paise',field('amountPaise','number')]],x=>({...x,amountPaise:Number(x.amountPaise)}));
+    form('Draft insurance claim (not submitted)','hospital/claim',[['Invoice',invoices()],['Reference',field('reference')]]);
+    const claims=d.claims.filter(c=>c.state!=='reviewed');
+    form('Advance internal claim review','hospital/claim/advance',[['Claim',choice('id',claims.map(c=>[c.id,c.reference+' · '+c.state]))]],x=>({...x,state:claims.find(c=>c.id===x.id)?.state==='draft'?'ready_for_review':'reviewed'}));
   }
   if(is('admin','pharmacist'))form('Inventory planning','inventory',[['SKU',field('sku')],['Quantity',field('quantity','number')],['Daily use',field('dailyUse','number')],['Lead days',field('leadDays','number')]],x=>({...x,quantity:Number(x.quantity),dailyUse:Number(x.dailyUse),leadDays:Number(x.leadDays)}));
   for(const [key,value] of Object.entries(d)){const a=el('article');a.append(el('h3',key),el('pre',JSON.stringify(value,null,2)));$('records').append(a);}
