@@ -1,3 +1,8 @@
+import { decryptClinicalPayload } from "../../../src/lib/phiCrypto.mjs";
+import { buildPatientDataExport } from "../../../src/lib/patientDataExport.mjs";
+import { validatePrivacyRequestCompletion } from "../../../src/lib/privacyRequestWorkflow.mjs";
+import { summarizeAIQualityReviews } from "../../../src/lib/aiQualityMetrics.mjs";
+import { summarizeIntegrationHealth } from "../../../src/lib/integrationHealth.mjs";
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 
 const ROLES = ['hospital_admin', 'clinician', 'nurse', 'pharmacist', 'operations', 'analyst'];
@@ -68,7 +73,7 @@ export default async function(request) {
     };
 
     if (action === 'dashboard') {
-      const [patients, appointments, reviews, integrations, devices, images, evidence, incidents, meds, tasks, consents, privacyRequests, aiQuality, staff, auditEvents, medicationSafetyAssessments, vitals] = await Promise.all([
+      const [patients, appointments, reviews, integrations, devices, images, evidence, incidents, meds, tasks, consents, privacyRequests, aiQuality, staff, auditEvents, medicationSafetyAssessments, vitals, integrationHealthEvents] = await Promise.all([
         (PATIENT_READ.includes(role) || ANALYTICS.includes(role)) ? service.entities.PatientRecord.filter({ organization_id: orgId }, '-created_date', 250) : [],
         (CLINICAL.includes(role) || OPERATIONS.includes(role)) ? service.entities.Appointment.filter({ organization_id: orgId }, '-created_date', 100) : [],
         CLINICAL.includes(role) ? service.entities.ClinicalReview.filter({ organization_id: orgId }, '-created_date', 100) : [],
@@ -85,7 +90,8 @@ export default async function(request) {
         ADMIN.includes(role) ? service.entities.HospitalStaff.filter({ organization_id: orgId }, '-created_date', 100) : [],
         ADMIN.includes(role) ? service.entities.AuditEvent.filter({ organization_id: orgId }, '-created_date', 50) : [],
         (PHARMACY.includes(role) || CLINICAL.includes(role)) ? service.entities.MedicationSafetyAssessment.filter({ organization_id: orgId }, '-created_date', 100) : [],
-        PATIENT_READ.includes(role) ? service.entities.Vital.filter({ organization_id: orgId }, '-created_date', 250) : []
+        PATIENT_READ.includes(role) ? service.entities.Vital.filter({ organization_id: orgId }, '-created_date', 250) : [],
+        ADMIN.includes(role) ? service.entities.IntegrationHealthEvent.filter({ organization_id: orgId }, '-created_date', 100) : []
       ]);
       const safePatients = PATIENT_READ.includes(role) ? patients.map(({ id, mrn, patient_name, date_of_birth, sex, status, allergies, conditions, medications, phone, created_date }) => ({ id, mrn, patient_name, date_of_birth, sex, status, allergies, conditions, medications, phone, created_date })) : [];
       const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
@@ -104,7 +110,7 @@ export default async function(request) {
           patients: safePatients, appointments, reviews, integrations, devices, imaging: images, evidence,
           incidents, medication_orders: meds, medication_safety_assessments: medicationSafetyAssessments, vitals, tasks, consents, privacy_requests: privacyRequests, ai_quality_reviews: aiQuality,
           staff: staff.map(({ id, display_name, email, role: staffRole, specialty, status }) => ({ id, display_name, email, role: staffRole, specialty, status })),
-          audit_events: auditEvents
+          audit_events: auditEvents, integration_health_events: integrationHealthEvents
         },
         metrics: {
           patient_count: patients.length,
@@ -117,8 +123,12 @@ export default async function(request) {
           active_consents: consents.filter((item) => item.status === 'active').length,
           ai_quality_review_count: aiQuality.length,
           ai_outputs_rejected: aiQuality.filter((item) => ['rejected', 'unsafe'].includes(item.review_outcome)).length,
+          ai_quality_summary: CLINICAL.includes(role)
+            ? summarizeAIQualityReviews(aiQuality, { windowDays: 30 })
+            : null,
           imaging_to_review: images.filter((item) => item.status === 'uploaded_for_review').length,
-          integration_count: integrations.length
+          integration_count: integrations.length,
+          integration_health: ADMIN.includes(role) ? summarizeIntegrationHealth(integrationHealthEvents) : null
         }
       });
     }
@@ -172,13 +182,94 @@ export default async function(request) {
       const current = await findScoped('PrivacyRequest', req(body.id, 'Privacy request ID', 120));
       if (!current) return json({ error: 'Privacy request not found in this organization.' }, 404);
       const status = ['pending', 'in_review', 'completed', 'rejected'].includes(body.status) ? body.status : 'pending';
+      const resolutionNote = status === 'completed'
+        ? validatePrivacyRequestCompletion(current, txt(body.resolution_note, 2000))
+        : txt(body.resolution_note, 2000);
       const updated = await service.entities.PrivacyRequest.update(current.id, {
         status, assigned_to: txt(body.assigned_to, 120) || actor.id,
-        resolution_note: txt(body.resolution_note, 2000),
+        resolution_note: resolutionNote,
         resolved_at: ['completed', 'rejected'].includes(status) ? new Date().toISOString() : ''
       });
       await audit('privacy_request.updated', 'PrivacyRequest', current.id, { status });
       return json({ privacy_request: updated });
+    }
+
+    if (action === 'privacy_export_package') {
+      assertRole(ADMIN);
+      const requestId = req(body.id, 'Privacy request ID', 120);
+      const matchingRequests = await service.entities.PrivacyRequest.filter({ organization_id: orgId, id: requestId }, '-created_date', 2);
+      const current = matchingRequests.find((item) => item.id === requestId);
+      if (!current) return json({ error: 'Privacy request not found in this organization.' }, 404);
+      if (!['access', 'export'].includes(current.request_type)) throw new Error('Only access or export privacy requests can generate a patient-data package.');
+      if (current.status !== 'in_review') throw new Error('Move the privacy request to review before preparing an export package.');
+      if (!current.patient_record_id) throw new Error('Link this privacy request to a patient record before preparing an export.');
+      const matchingPatients = await service.entities.PatientRecord.filter({
+        organization_id: orgId, id: current.patient_record_id
+      }, '-created_date', 2);
+      const patient = matchingPatients.find((item) => item.id === current.patient_record_id);
+      if (!patient) return json({ error: 'Patient record not found in this organization.' }, 404);
+
+      const [appointments, vitals, medicationOrders, medicationSafetyAssessments, clinicalReviews,
+        consents, imagingStudies, clinicalTasks, emergencyIncidents, aiQualityReviews, telehealthSessions, clinicalResources] = await Promise.all([
+        service.entities.Appointment.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.Vital.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.MedicationOrder.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.MedicationSafetyAssessment.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.ClinicalReview.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.PatientConsent.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.ImagingStudy.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.ClinicalTask.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.EmergencyIncident.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.AIQualityReview.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.TelehealthSession.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250),
+        service.entities.ClinicalResource.filter({ organization_id: orgId, patient_record_id: patient.id }, '-created_date', 250)
+      ]);
+      const key = Deno.env.get('NEXORA_PHI_ENCRYPTION_KEY') || '';
+      if (clinicalResources.length && !key) {
+        throw new Error('Configure NEXORA_PHI_ENCRYPTION_KEY before exporting encrypted clinical resources.');
+      }
+      const decryptedResources = [];
+      for (const record of clinicalResources) {
+        const context = { organizationId: orgId, resourceType: record.resource_type, resourceId: record.external_id };
+        const resource = await decryptClinicalPayload(JSON.parse(record.payload_encrypted), key, context);
+        decryptedResources.push({
+          resource_type: record.resource_type, external_id: record.external_id,
+          source_system: record.source_system, last_synced_at: record.last_synced_at,
+          resource
+        });
+      }
+      const generatedAt = new Date().toISOString();
+      const exportPackage = buildPatientDataExport({
+        organizationId: orgId,
+        request: current,
+        patient,
+        generatedAt,
+        appointments, vitals,
+        medication_orders: medicationOrders,
+        medication_safety_assessments: medicationSafetyAssessments,
+        clinical_reviews: clinicalReviews,
+        consents,
+        imaging_studies: imagingStudies,
+        clinical_tasks: clinicalTasks,
+        emergency_incidents: emergencyIncidents,
+        ai_quality_reviews: aiQualityReviews,
+        telehealth_sessions: telehealthSessions,
+        clinical_resources: decryptedResources
+      });
+      const recordCounts = Object.fromEntries(Object.entries(exportPackage.records).map(([name, rows]) => [name, rows.length]));
+      await service.entities.PrivacyRequest.update(current.id, {
+        export_package_generated_at: generatedAt,
+        export_package_record_counts: JSON.stringify(recordCounts),
+        assigned_to: actor.id
+      });
+      await audit('privacy_request.export_package_generated', 'PrivacyRequest', current.id, {
+        patient_record_id: patient.id, record_counts: recordCounts,
+        possibly_truncated_categories: exportPackage.possibly_truncated_categories
+      });
+      return json({
+        export_package: exportPackage,
+        note: 'Package prepared for authorized administrator review. Verify identity and deliver it securely; do not mark the request complete until delivery has actually occurred.'
+      });
     }
 
     if (action === 'create_patient') {

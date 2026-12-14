@@ -3,6 +3,8 @@ import {
   buildFhirCollectionBundle, buildFhirTransactionBundle, fromFhirPatientResource,
   getFhirPatientReference, validateFhirBundle
 } from "../../../src/lib/fhirEnterprise.mjs";
+import { analyzeFhirBundleQuality } from "../../../src/lib/fhirQuality.mjs";
+import { normalizeIntegrationHealthEvent } from "../../../src/lib/integrationHealth.mjs";
 import { encryptClinicalPayload, decryptClinicalPayload } from "../../../src/lib/phiCrypto.mjs";
 import { normalizeMedicationSafetyResult, normalizeRxNormCandidates, toPharmacistReviewState } from "../../../src/lib/medicationInterop.mjs";
 
@@ -92,6 +94,25 @@ export default async function(request) {
       resource_type: resourceType, resource_id: txt(resourceId, 160),
       occurred_at: new Date().toISOString(), metadata: JSON.stringify(metadata).slice(0, 2000)
     });
+    const recordHealthEvent = async (connection, operation, outcome, statusCode, durationMs, failureCode = "") => {
+      try {
+        const event = normalizeIntegrationHealthEvent({
+          integration_key: connection.integration_key,
+          operation, outcome, status_code: statusCode,
+          duration_ms: durationMs, failure_code: failureCode,
+          checked_at: new Date().toISOString()
+        });
+        await service.entities.IntegrationHealthEvent.create({
+          organization_id: orgId,
+          facility_id: membership.facility_id || "",
+          integration_connection_id: connection.id,
+          ...event,
+          actor_user_id: actor.id
+        });
+      } catch {
+        // Telemetry must never turn a successful clinical integration call into a failed transaction.
+      }
+    };
     const getIntegration = async (key, id = "") => {
       const rows = await service.entities.IntegrationConnection.filter(
         { organization_id: orgId }, "-created_date", 200
@@ -103,16 +124,40 @@ export default async function(request) {
       return { ...found, parsed_url: safeEndpoint(found.endpoint_url) };
     };
     const requestPartner = async (connection, suffix, method, payload) => {
-      const response = await fetch(atBase(connection.parsed_url, suffix), {
-        method, headers: { ...connectionHeaders(connection), "Content-Type": "application/json" },
-        body: payload ? JSON.stringify(payload) : undefined,
-        redirect: "error",
-        signal: AbortSignal.timeout(15000)
-      });
-      const responseText = await response.text();
-      if (!response.ok) throw new Error("Partner service returned HTTP " + response.status + ".");
-      try { return responseText ? JSON.parse(responseText) : {}; }
-      catch { throw new Error("Partner service returned an invalid JSON response."); }
+      const started = Date.now();
+      let statusCode = null;
+      let eventRecorded = false;
+      try {
+        const response = await fetch(atBase(connection.parsed_url, suffix), {
+          method, headers: { ...connectionHeaders(connection), "Content-Type": "application/json" },
+          body: payload ? JSON.stringify(payload) : undefined,
+          redirect: "error",
+          signal: AbortSignal.timeout(15000)
+        });
+        statusCode = response.status;
+        const responseText = await response.text();
+        if (!response.ok) {
+          await recordHealthEvent(connection, method + " " + suffix, "failure", statusCode, Date.now() - started, "http_" + statusCode);
+          eventRecorded = true;
+          throw new Error("Partner service returned HTTP " + response.status + ".");
+        }
+        let result = {};
+        try { result = responseText ? JSON.parse(responseText) : {}; }
+        catch {
+          await recordHealthEvent(connection, method + " " + suffix, "failure", statusCode, Date.now() - started, "invalid_json");
+          eventRecorded = true;
+          throw new Error("Partner service returned an invalid JSON response.");
+        }
+        await recordHealthEvent(connection, method + " " + suffix, "success", statusCode, Date.now() - started);
+        eventRecorded = true;
+        return result;
+      } catch (error) {
+        if (!eventRecorded) {
+          const failureCode = error?.name === "TimeoutError" ? "timeout" : "network_or_redirect_error";
+          await recordHealthEvent(connection, method + " " + suffix, "failure", statusCode, Date.now() - started, failureCode);
+        }
+        throw error;
+      }
     };
 
     if (action === "configure_integration") {
@@ -154,24 +199,47 @@ export default async function(request) {
       const suffix = connection.integration_key === "ehr_fhir" || connection.integration_key === "lis"
         ? "/metadata"
         : connection.integration_key === "pacs" ? "/studies?limit=1" : "/health";
-      const headers = connectionHeaders(connection);
-      const response = await fetch(atBase(connection.parsed_url, suffix), {
-        method: "GET", headers, redirect: "error", signal: AbortSignal.timeout(12000)
-      });
-      const connected = response.ok;
-      await service.entities.IntegrationConnection.update(id, {
-        status: connected ? "connected" : "error",
-        last_sync_at: new Date().toISOString(),
-        last_error: connected ? "" : "Health probe returned HTTP " + response.status
-      });
-      await audit("integration.health_probe", "IntegrationConnection", id, { status: connected ? "connected" : "error", http_status: response.status });
-      return json({ connected, status_code: response.status, message: connected ? "Endpoint responded successfully. This does not prove conformance or production readiness." : "Endpoint health check failed." });
+      const started = Date.now();
+      try {
+        const response = await fetch(atBase(connection.parsed_url, suffix), {
+          method: "GET", headers: connectionHeaders(connection),
+          redirect: "error", signal: AbortSignal.timeout(12000)
+        });
+        const connected = response.ok;
+        const checkedAt = new Date().toISOString();
+        await service.entities.IntegrationConnection.update(id, {
+          status: connected ? "connected" : "error",
+          last_sync_at: checkedAt,
+          last_error: connected ? "" : "Health probe returned HTTP " + response.status
+        });
+        await recordHealthEvent(connection, "health_probe", connected ? "success" : "failure",
+          response.status, Date.now() - started, connected ? "" : "http_" + response.status);
+        await audit("integration.health_probe", "IntegrationConnection", id, { status: connected ? "success" : "failure", http_status: response.status });
+        return json({ connected, status_code: response.status, duration_ms: Date.now() - started,
+          message: connected ? "Endpoint responded successfully. This does not prove conformance or production readiness." : "Endpoint health check failed." });
+      } catch (error) {
+        const failureCode = error?.name === "TimeoutError" ? "timeout" : "network_or_redirect_error";
+        const checkedAt = new Date().toISOString();
+        await service.entities.IntegrationConnection.update(id, {
+          status: "error", last_sync_at: checkedAt, last_error: "Health probe failed: " + failureCode
+        });
+        await recordHealthEvent(connection, "health_probe", "failure", null, Date.now() - started, failureCode);
+        await audit("integration.health_probe", "IntegrationConnection", id, { status: "failure", failure_code: failureCode });
+        return json({ connected: false, status_code: null, duration_ms: Date.now() - started,
+          message: "Endpoint health probe failed (" + failureCode + ")." });
+      }
     }
 
     if (action === "fhir_import_bundle") {
       assertRole(CLINICAL);
       const checked = validateFhirBundle(body.bundle);
-      if (!checked.valid) return json({ error: checked.errors.join(" ") }, 400);
+      const qualityReport = analyzeFhirBundleQuality(body.bundle);
+      if (!checked.valid || !qualityReport.valid) {
+        return json({
+          error: [...checked.errors, ...qualityReport.errors].filter((item, index, all) => all.indexOf(item) === index).join(" "),
+          quality_report: qualityReport
+        }, 400);
+      }
       const nonPatientEntries = checked.entries.filter((item) => item.resource.resourceType !== "Patient");
       const encryptionKey = env("NEXORA_PHI_ENCRYPTION_KEY");
       if (nonPatientEntries.length && !encryptionKey) {
@@ -232,7 +300,17 @@ export default async function(request) {
         importedResources += 1;
       }
       await audit("fhir.bundle_imported", "Bundle", "", { imported_patients: importedPatients, imported_resources: importedResources, unresolved_resources: unresolvedResources });
-      return json({ imported_patients: importedPatients, imported_resources: importedResources, unresolved_resources: unresolvedResources, supported_resource_types: checked.entries.map((entry) => entry.resource.resourceType) });
+      await audit("fhir.bundle_quality_assessed", "Bundle", "", {
+        total_entries: qualityReport.counts.total_entries,
+        warning_count: qualityReport.warnings.length,
+        unresolved_patient_reference_count: qualityReport.unresolved_patient_reference_count
+      });
+      return json({
+        imported_patients: importedPatients, imported_resources: importedResources,
+        unresolved_resources: unresolvedResources,
+        supported_resource_types: checked.entries.map((entry) => entry.resource.resourceType),
+        quality_report: qualityReport
+      });
     }
 
     if (action === "fhir_export_patient" || action === "fhir_sync_patient") {

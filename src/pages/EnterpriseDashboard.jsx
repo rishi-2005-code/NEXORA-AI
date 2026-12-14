@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, ArrowDownToLine, Building2, CalendarDays, Chec
 import { base44 } from "@/api/base44Client";
 
 
-const initialData = { patients: [], appointments: [], consents: [], privacy_requests: [], ai_quality_reviews: [], reviews: [], integrations: [], devices: [], imaging: [], evidence: [], incidents: [], medication_orders: [], medication_safety_assessments: [], vitals: [], tasks: [], staff: [], audit_events: [] };
+const initialData = { patients: [], appointments: [], consents: [], privacy_requests: [], ai_quality_reviews: [], reviews: [], integrations: [], devices: [], imaging: [], evidence: [], incidents: [], medication_orders: [], medication_safety_assessments: [], vitals: [], tasks: [], staff: [], audit_events: [], integration_health_events: [] };
 const roles = ["clinician", "nurse", "pharmacist", "operations", "analyst", "hospital_admin"];
 const input = "w-full rounded-xl border border-white/10 bg-[#091210] px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500";
 const button = "inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40";
@@ -52,6 +52,8 @@ export default function EnterpriseDashboard() {
   const [appointment, setAppointment] = useState({ patient_record_id: "", patient_name: "", type: "in-person", specialty: "General physician", provider: "", date: "", time: "09:00" });
   const [consentForm, setConsentForm] = useState({ patient_record_id: "", consent_type: "care_delivery", purpose: "", expires_at: "", source: "digital", external_consent_reference: "" });
   const [privacyForm, setPrivacyForm] = useState({ patient_record_id: "", request_type: "access", requester_name: "", requester_contact: "", description: "" });
+  const [privacyResolutionNotes, setPrivacyResolutionNotes] = useState({});
+  const [exportingPrivacyRequestId, setExportingPrivacyRequestId] = useState("");
   const [qualityForm, setQualityForm] = useState({ clinical_review_id: "", patient_record_id: "", model_name: "", model_version: "", use_case: "Symptom triage", review_outcome: "accepted", issue_category: "", reviewer_notes: "" });
   const [medChecks, setMedChecks] = useState({});
   const [pacsPatientId, setPacsPatientId] = useState("");
@@ -110,6 +112,31 @@ export default function EnterpriseDashboard() {
     finally { setBusy(false); }
   };
 
+  const preparePrivacyExport = async (privacyRequest) => {
+    if (!window.confirm("Prepare a patient-data export for this access/export request? Verify the requester identity before securely delivering the downloaded file.")) return;
+    setBusy(true); setExportingPrivacyRequestId(privacyRequest.id); setError(""); setMessage("");
+    try {
+      const result = await invoke("privacy_export_package", { id: privacyRequest.id });
+      if (!result?.export_package) throw new Error("The server did not return an export package.");
+      const file = new Blob([JSON.stringify(result.export_package, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nexora-privacy-export-" + String(privacyRequest.id).replace(/[^A-Za-z0-9_-]/g, "-") + ".json";
+      a.click();
+      URL.revokeObjectURL(url);
+      const truncated = result.export_package.possibly_truncated_categories || [];
+      setMessage("Export package downloaded. The request remains in review until identity is verified, secure delivery is completed and a delivery note is recorded." +
+        (truncated.length ? " Review possible record limits in: " + truncated.join(", ") + "." : ""));
+      await refresh();
+    } catch (e) {
+      setError(e.message || "Could not prepare the patient-data export.");
+    } finally {
+      setBusy(false);
+      setExportingPrivacyRequestId("");
+    }
+  };
+
   const patients = useMemo(() => data.patients.filter((p) => [p.patient_name, p.mrn, p.phone].some((v) => String(v || "").toLowerCase().includes(query.toLowerCase()))), [data.patients, query]);
   const person = data.patients.find((p) => p.id === selectedPatient);
   const nav = [
@@ -140,7 +167,16 @@ export default function EnterpriseDashboard() {
     try {
       const parsed = JSON.parse(await file.text());
       const result = await runIntegration("fhir_import_bundle", { bundle: parsed, source_system: "FHIR file import" }, "FHIR import completed.");
-      if (result) setFhirNote("Imported " + result.imported_patients + " patient(s) and " + result.imported_resources + " linked clinical resource(s). " + result.unresolved_resources + " resource(s) need patient-link review.");
+      if (result) {
+        const quality = result.quality_report;
+        const warnings = quality?.warnings || [];
+        setFhirNote(
+          "Imported " + result.imported_patients + " patient(s) and " + result.imported_resources +
+          " linked clinical resource(s). " + result.unresolved_resources + " resource(s) need patient-link review. " +
+          (quality ? "FHIR quality check: " + quality.counts.total_entries + " entries; " + warnings.length +
+            " warning(s). " + warnings.slice(0, 3).join(" ") : "")
+        );
+      }
     } catch (e) { setFhirNote(e.message || "FHIR import failed."); }
   };
 
@@ -207,7 +243,16 @@ export default function EnterpriseDashboard() {
         <div className="md:col-span-2"><Field label="Clinician notes / observed issue"><textarea rows="2" className={input} value={qualityForm.reviewer_notes} onChange={(e) => setQualityForm({ ...qualityForm, reviewer_notes: e.target.value })}/></Field></div>
         <div className="md:col-span-2"><button className={button} disabled={busy}>Save AI quality review</button></div>
       </form>
-      <div className="grid grid-cols-2 gap-3"><Stat label="Quality reviews logged" value={metrics.ai_quality_review_count ?? "—"} note="Human-entered evaluations" icon={ClipboardCheck}/><Stat label="Rejected / unsafe outputs" value={metrics.ai_outputs_rejected ?? "—"} note="Needs governance follow-up" icon={AlertTriangle} tone="red"/></div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Stat label="Quality reviews logged" value={metrics.ai_quality_review_count ?? "—"} note="Latest 100 records loaded" icon={ClipboardCheck}/>
+        <Stat label="Rejected / unsafe" value={metrics.ai_outputs_rejected ?? "—"} note="Review records loaded" icon={AlertTriangle} tone="red"/>
+        <Stat label="Clinician intervention rate" value={metrics.ai_quality_summary?.clinician_intervention_rate == null ? "—" : metrics.ai_quality_summary.clinician_intervention_rate + "%"} note="Edited, rejected or unsafe · 30 days" icon={Activity} tone="amber"/>
+        <Stat label="Unsafe observations" value={metrics.ai_quality_summary?.unsafe_count ?? "—"} note="Human-entered review label" icon={AlertTriangle} tone="red"/>
+      </div>
+      <p className="text-xs text-slate-500">30-day descriptive metrics from up to 100 recent human-entered reviews. These are not model accuracy, clinical effectiveness or a safety certification. Sample size: {metrics.ai_quality_summary?.sample_size ?? 0}.</p>
+      <Table headers={["Model", "Version", "Use case", "Reviews", "Edited", "Rejected", "Unsafe", "Intervention"]} empty="No model-level review data in this period.">
+        {(metrics.ai_quality_summary?.by_model || []).map((row) => <tr key={[row.model_name,row.model_version,row.use_case].join("|")}><Cell>{row.model_name}</Cell><Cell>{row.model_version}</Cell><Cell>{row.use_case}</Cell><Cell>{row.sample_size}</Cell><Cell>{row.edited}</Cell><Cell>{row.rejected}</Cell><Cell>{row.unsafe}</Cell><Cell>{row.clinician_intervention_rate == null ? "—" : row.clinician_intervention_rate + "%"}</Cell></tr>)}
+      </Table>
       <Table headers={["Model", "Version", "Use case", "Outcome", "Reviewed"]} empty="No AI quality reviews logged.">{data.ai_quality_reviews.map((x) => <tr key={x.id}><Cell>{x.model_name}</Cell><Cell>{x.model_version || "Not recorded"}</Cell><Cell>{x.use_case}</Cell><Cell><Badge tone={x.review_outcome === "unsafe" || x.review_outcome === "rejected" ? "red" : x.review_outcome === "edited" ? "amber" : "green"}>{x.review_outcome}</Badge></Cell><Cell>{x.reviewed_at ? new Date(x.reviewed_at).toLocaleDateString() : "—"}</Cell></tr>)}</Table>
     </section>
     <div className="grid gap-4 xl:grid-cols-2">
@@ -300,6 +345,22 @@ export default function EnterpriseDashboard() {
       <Cell><button className={outline} disabled={busy} onClick={() => runIntegration("integration_test", { integration_id: x.id }, "Integration health probe completed.")}>Test</button></Cell>
     </tr>)}</Table>
     <section className={panel + " space-y-3"}>
+      {contentHeader("Integration reliability history", "Recent health probes and partner adapter calls. The sample is limited to the latest 100 events; it is not an uptime SLA.")}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="Recorded calls" value={metrics.integration_health?.sample_size ?? 0} note="Latest 100 events at most" icon={Activity}/>
+        <Stat label="Success rate" value={metrics.integration_health?.success_rate == null ? "—" : metrics.integration_health.success_rate + "%"} note="Observed sample only" icon={CheckCircle2} tone={metrics.integration_health?.success_rate >= 95 ? "green" : "amber"}/>
+        <Stat label="Average latency" value={metrics.integration_health?.average_duration_ms == null ? "—" : metrics.integration_health.average_duration_ms + " ms"} note="Across recorded events" icon={Database}/>
+      </div>
+      <Table headers={["Checked", "Integration", "Operation", "Result", "HTTP", "Duration"]} empty="No integration events recorded yet. Run a connection test or use a configured partner adapter.">
+        {(data.integration_health_events || []).map((event) => <tr key={event.id}>
+          <Cell>{event.checked_at ? new Date(event.checked_at).toLocaleString() : "—"}</Cell>
+          <Cell>{event.integration_key}</Cell><Cell>{event.operation}</Cell>
+          <Cell><Badge tone={event.outcome === "success" ? "green" : "red"}>{event.outcome}</Badge>{event.failure_code ? <p className="mt-1 text-[11px] text-slate-500">{event.failure_code}</p> : null}</Cell>
+          <Cell>{event.status_code ?? "—"}</Cell><Cell>{event.duration_ms ?? "—"} ms</Cell>
+        </tr>)}
+      </Table>
+    </section>
+    <section className={panel + " space-y-3"}>
       {contentHeader("FHIR R4 exchange and PACS study lookup", "Import supported clinical resources, export a patient collection, sync it to the EHR using a FHIR transaction, or query DICOMweb study metadata.")}
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Patient for FHIR / PACS actions"><select className={input} value={pacsPatientId} onChange={(e) => setPacsPatientId(e.target.value)}><option value="">Select patient</option>{data.patients.map((p) => <option key={p.id} value={p.id}>{p.mrn} · {p.patient_name}</option>)}</select></Field>
@@ -348,7 +409,22 @@ export default function EnterpriseDashboard() {
         <Field label="Request details"><textarea rows="2" className={input} value={privacyForm.description} onChange={(e) => setPrivacyForm({ ...privacyForm, description: e.target.value })}/></Field>
         <button className={button} disabled={busy}>Register privacy request</button>
       </form>
-      <Table headers={["Type", "Requester", "Status", "Created", "Action"]} empty="No privacy requests recorded.">{data.privacy_requests.map((x) => <tr key={x.id}><Cell>{x.request_type}</Cell><Cell>{x.requester_name || x.requester_contact || "Not supplied"}</Cell><Cell><Badge tone={x.status === "completed" ? "green" : "amber"}>{x.status}</Badge></Cell><Cell>{x.requested_at ? new Date(x.requested_at).toLocaleDateString() : "—"}</Cell><Cell><div className="flex flex-wrap gap-1"><button className={outline} disabled={busy || x.status === "in_review"} onClick={() => run("privacy_request_update", { id: x.id, status: "in_review" }, "Request moved to review.")}>Review</button><button className={outline} disabled={busy || x.status === "completed"} onClick={() => run("privacy_request_update", { id: x.id, status: "completed", resolution_note: "Resolved by authorized privacy administrator. Record the actual response separately." }, "Request marked completed.")}>Complete</button></div></Cell></tr>)}</Table>
+      <Table headers={["Type", "Requester", "Status", "Created", "Delivery / resolution note", "Action"]} empty="No privacy requests recorded.">{data.privacy_requests.map((x) => {
+        const isExport = ["access", "export"].includes(x.request_type);
+        const note = privacyResolutionNotes[x.id] || "";
+        const canComplete = x.status === "in_review" && note.trim().length >= (isExport ? 30 : 1) && (!isExport || Boolean(x.export_package_generated_at));
+        return <tr key={x.id}>
+          <Cell>{x.request_type}</Cell><Cell>{x.requester_name || x.requester_contact || "Not supplied"}</Cell>
+          <Cell><Badge tone={x.status === "completed" ? "green" : "amber"}>{x.status}</Badge>{x.export_package_generated_at && <p className="mt-1 text-[11px] text-slate-500">Package prepared {new Date(x.export_package_generated_at).toLocaleDateString()}</p>}</Cell>
+          <Cell>{x.requested_at ? new Date(x.requested_at).toLocaleDateString() : "—"}</Cell>
+          <Cell><textarea rows="2" className={input} value={note} onChange={(e) => setPrivacyResolutionNotes((old) => ({ ...old, [x.id]: e.target.value }))} placeholder={isExport ? "After secure delivery, record the channel and date (minimum 30 characters)." : "Record actual resolution details."}/></Cell>
+          <Cell><div className="flex min-w-[150px] flex-wrap gap-1">
+            <button className={outline} disabled={busy || x.status === "in_review" || x.status === "completed"} onClick={() => run("privacy_request_update", { id: x.id, status: "in_review" }, "Request moved to review.")}>Review</button>
+            {isExport && <button className={outline} disabled={busy || x.status !== "in_review" || !x.patient_record_id || exportingPrivacyRequestId === x.id} onClick={() => preparePrivacyExport(x)}>{exportingPrivacyRequestId === x.id ? "Preparing…" : "Prepare export"}</button>}
+            <button className={button} disabled={busy || !canComplete} onClick={() => run("privacy_request_update", { id: x.id, status: "completed", resolution_note: note }, "Privacy request completion recorded. Preserve the actual delivery record.")}>Complete</button>
+          </div></Cell>
+        </tr>;
+      })}</Table>
     </section>}
     </div>;
 
