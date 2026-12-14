@@ -1,0 +1,5 @@
+'use strict';
+const CACHE='nexora-society-public-v1',ASSETS=['/society-guide/','/society-guide/guide.js','/society-guide/guide.css'];
+self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS.map(p=>new Request(p,{credentials:'omit',cache:'reload'})));await self.skipWaiting();})()));
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',event=>{const u=new URL(event.request.url);if(event.request.method!=='GET'||u.origin!==self.location.origin||u.search||!ASSETS.includes(u.pathname))return;event.respondWith((async()=>{try{const r=await fetch(new Request(u.pathname,{credentials:'omit',cache:'no-cache'}));if(r.ok){const c=await caches.open(CACHE);await c.put(u.pathname,r.clone());return r;}}catch{}return (await caches.match(u.pathname,{cacheName:CACHE}))||Response.error();})());});
