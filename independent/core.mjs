@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import {base32,encryptSecret,decryptSecret,matchStep} from './totp.mjs';
 import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHash, createPublicKey, verify } from 'node:crypto';
 
 export class HttpError extends Error {
@@ -36,6 +37,8 @@ export function openStore(path = ':memory:', database = null) {
     PRAGMA busy_timeout=5000;
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, org TEXT NOT NULL, email TEXT UNIQUE NOT NULL, role TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS user_mfa(user_id TEXT PRIMARY KEY REFERENCES users(id),secret TEXT NOT NULL,last_step INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS google_links(subject TEXT PRIMARY KEY,user_id TEXT UNIQUE NOT NULL REFERENCES users(id));
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, org TEXT NOT NULL, alias TEXT NOT NULL, subject TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(org,id));
     CREATE TABLE IF NOT EXISTS beds(id TEXT PRIMARY KEY, org TEXT NOT NULL, label TEXT NOT NULL, UNIQUE(org,label), UNIQUE(org,id));
@@ -70,17 +73,41 @@ export function openStore(path = ':memory:', database = null) {
     const salt=randomBytes(16).toString('hex'), id=randomUUID();
     run('INSERT INTO users VALUES(?,?,?,?,?,?)',id,org,email,role,salt,passwordHash(password,salt)); return id;
   };
-  const login = (email,password) => {
+  const login = (email,password,otp) => atomic(()=>{
     requireThat(typeof email==='string' && email.length<=254 && typeof password==='string' && password.length<=128,401,'Invalid credentials');
     const u=get('SELECT * FROM users WHERE email=?',email.trim().toLowerCase());
     const actual=Buffer.from(passwordHash(password,u?.salt || '00000000000000000000000000000000'),'hex');
     const expected=Buffer.from(u?.hash || '00'.repeat(64),'hex');
     requireThat(timingSafeEqual(actual,expected) && u,401,'Invalid credentials');
+    checkMfa(u.id,otp,false);return issueSession(u.id);
+  });
+  const issueSession=userId=>{
     const token=randomBytes(32).toString('hex');
     run('DELETE FROM sessions WHERE expires<=?',Date.now());
-    run('INSERT INTO sessions VALUES(?,?,?)',digest(token),u.id,Date.now()+8*3600*1000);
+    run('INSERT INTO sessions VALUES(?,?,?)',digest(token),userId,Date.now()+8*3600*1000);
     return token;
   };
+  const checkMfa=(id,otp,required)=>{
+    const row=get('SELECT * FROM user_mfa WHERE user_id=?',id);
+    if(!row){requireThat(!required,403,'Authenticator enrollment required for Google sign-in');return;}
+    const step=matchStep(decryptSecret(row.secret,id),otp);
+    requireThat(step!==null&&step>row.last_step,401,'Valid unused authenticator code required');
+    requireThat(run('UPDATE user_mfa SET last_step=? WHERE user_id=? AND last_step<?',step,id,step).changes===1,401,'Authenticator code already used');
+  };
+  const enrollMfa=email=>atomic(()=>{
+    const u=get('SELECT id,email FROM users WHERE email=?',clean(email,254).toLowerCase());requireThat(u,404,'Account not found');
+    const secret=randomBytes(20),encoded=base32(secret);run('INSERT INTO user_mfa VALUES(?,?,-1) ON CONFLICT(user_id) DO UPDATE SET secret=excluded.secret,last_step=-1',u.id,encryptSecret(secret,u.id));run('DELETE FROM sessions WHERE user_id=?',u.id);
+    return 'otpauth://totp/'+encodeURIComponent('NEXORA:'+u.email)+'?secret='+encoded+'&issuer=NEXORA&digits=6&period=30';
+  });
+  const linkGoogle=(email,subject)=>atomic(()=>{
+    requireThat(typeof subject==='string'&&/^[0-9]{10,64}$/.test(subject),400,'Verified Google subject required');
+    const u=get('SELECT id FROM users WHERE email=?',clean(email,254).toLowerCase());requireThat(u,404,'Account not found');
+    run('INSERT INTO google_links VALUES(?,?)',subject,u.id);run('DELETE FROM sessions WHERE user_id=?',u.id);return {ok:true};
+  });
+  const googleLogin=(subject,otp)=>atomic(()=>{
+    const u=get('SELECT user_id FROM google_links WHERE subject=?',subject);requireThat(u,403,'Google identity is not linked');
+    checkMfa(u.user_id,otp,true);return issueSession(u.user_id);
+  });
   const actor = token => {
     requireThat(typeof token==='string' && /^[a-f0-9]{64}$/.test(token),401,'Sign in required');
     const a=get('SELECT u.id,u.org,u.email,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?',digest(token),Date.now());
@@ -253,5 +280,5 @@ export function openStore(path = ':memory:', database = null) {
     };
   };
   const verifyAudit=a=>{allowed(a,['admin']);let previous='genesis';for(const e of all('SELECT * FROM audit WHERE org=? ORDER BY seq',a.org)){if(e.previous!==previous||e.hash!==digest(JSON.stringify([e.org,e.actor,e.action,e.target,e.at,e.previous])))return false;previous=e.hash;}return true;};
-  return {db,audit,transfer,createUser,login,actor,logout,resetPassword,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
+  return {db,audit,transfer,createUser,login,actor,logout,resetPassword,enrollMfa,linkGoogle,googleLogin,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
 }

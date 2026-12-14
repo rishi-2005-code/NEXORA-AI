@@ -80,7 +80,8 @@
     "three": "^0.171.0",
     "vaul": "^1.1.2",
     "zod": "^3.24.2",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "google-auth-library": "^9.15.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
