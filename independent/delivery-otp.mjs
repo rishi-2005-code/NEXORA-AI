@@ -49,7 +49,7 @@ export function createDeliveryOtp(store,{provider=deliveryProvider(),key=process
    requireThat((p.last_sent===0||t-p.last_sent>=60000)&&count<5,429,'Verification request limit reached');
    run('UPDATE delivery_auth SET last_sent=?,window_start=?,send_count=? WHERE user_id=?',t,start,count+1,u.id);
    run('DELETE FROM delivery_challenges WHERE user_id=? OR expires<=?',u.id,t);
-   run("INSERT INTO delivery_challenges VALUES(?,?,?,?,?,?,0,'sending')",tokenHash,u.id,p.version,u.hash,hash(tokenHash,code),t+300000);
+   run("INSERT INTO delivery_challenges VALUES(?,?,?,?,?,?,0,'sending')",tokenHash,u.id,p.version,digest(u.hash),hash(tokenHash,code),t+300000);
    return {destination:p.destination};
   });
   try{
@@ -65,7 +65,7 @@ export function createDeliveryOtp(store,{provider=deliveryProvider(),key=process
    const c=get('SELECT * FROM delivery_challenges WHERE id=?',id);
    if(!c||c.state!=='ready'||c.expires<=t||c.attempts>=5)return null;
    const p=get('SELECT * FROM delivery_auth WHERE user_id=?',c.user_id),u=get('SELECT * FROM users WHERE id=?',c.user_id);
-   if(!p||!u||u.role!=='member'||p.version!==c.policy_version||u.hash!==c.password_hash||get('SELECT 1 FROM user_mfa WHERE user_id=?',u.id)){run('DELETE FROM delivery_challenges WHERE id=?',id);return null;}
+   if(!p||!u||u.role!=='member'||p.version!==c.policy_version||digest(u.hash)!==c.password_hash||get('SELECT 1 FROM user_mfa WHERE user_id=?',u.id)){run('DELETE FROM delivery_challenges WHERE id=?',id);return null;}
    if(!timingSafeEqual(Buffer.from(c.code_hash,'hex'),Buffer.from(hash(id,b.code),'hex'))){run('UPDATE delivery_challenges SET attempts=attempts+1 WHERE id=?',id);return null;}
    run('DELETE FROM delivery_challenges WHERE id=?',id);return store.issueSession(u.id);
   });

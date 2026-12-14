@@ -11,3 +11,5 @@ The hospital workspace now offers a durable, tenant-scoped inbound message inbox
 Configure NEXORA_FHIR_SANDBOX_URL/TOKEN and NEXORA_DICOM_SANDBOX_URL/TOKEN as server secrets. Use fixed allowlisted HTTPS sandbox hosts and verified partner agreements. The system never accepts arbitrary URLs from users, rejects redirects and caps responses. Network calls are tested with mocked providers; live interoperability, ABDM/ABHA, NHCX, MLLP, full FHIR profiles, WADO/STOW and PACS/LIS production conformance remain unverified or unimplemented.
 
 Reference: https://hl7.org/fhir/R4/bundle.html and https://dicom.nema.org/medical/Dicom/2019a/output/chtml/part18/sect_6.7.html
+
+The PostgreSQL integration workflow also checks OTP challenge persistence and hospital inbox staging, replay and review on the real staging database. Provider network calls remain mocked in automated tests. The workspace requests explicit confirmation before submitting a synthetic message, transaction or study lookup.

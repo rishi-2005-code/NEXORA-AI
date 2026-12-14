@@ -18,7 +18,7 @@ export function parseFhirBundle(bundle){
   if(o===patient)continue;
   requireThat(o?.resourceType==='Observation'&&demoId(o.id)&&!seen.has(o.id)&&o.subject?.reference==='Patient/'+patient.id&&['final','preliminary'].includes(o.status),400,'Unsupported or mismatched observation');
   seen.add(o.id);
-  const c=o.code?.coding?.find(x=>x?.system==='http://loinc.org'&&Object.hasOwn(codeMap,x.code)), mapping=c&&codeMap[c.code];
+  const c=Array.isArray(o.code?.coding)?o.code.coding.find(x=>x?.system==='http://loinc.org'&&Object.hasOwn(codeMap,x.code)):null, mapping=c&&codeMap[c.code];
   requireThat(mapping&&o.valueQuantity?.system==='http://unitsofmeasure.org'&&o.valueQuantity.code===mapping[1]&&typeof o.effectiveDateTime==='string'&&Number.isFinite(Date.parse(o.effectiveDateTime))&&!o.component&&!o.dataAbsentReason,400,'Unsupported LOINC observation or UCUM unit');
   const v=normalizeVital(mapping[0],o.valueQuantity.value,mapping[2]);
   observations.push({externalId:o.id,status:o.status,loinc:c.code,observedAt:new Date(o.effectiveDateTime).toISOString(),...v});

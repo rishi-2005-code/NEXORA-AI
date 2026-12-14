@@ -44,13 +44,14 @@ async function refresh(){
   if(is('admin','clinician','lab','radiology')){
     const kinds=is('admin','clinician')?['fhir','hl7','dicom']:is('lab')?['hl7']:['dicom'];
     const patientPicker=is('lab','radiology')?field('patientId'):choice('patientId',d.patients.filter(p=>p.subject==='human').map(p=>[p.id,p.alias]));
-    form('Stage fictional partner message (data exchange consent required)','interop/stage',[['Patient ID',patientPicker],['Protocol',choice('kind',kinds.map(x=>[x,x]))],['FHIR bundle / HL7 text / DICOM JSON {sourceId,studies}',Object.assign(el('textarea'),{name:'payload',rows:7,required:true})]],x=>({patientId:x.patientId,kind:x.kind,synthetic:true,consent:true,...(x.kind==='hl7'?{message:x.payload}:x.kind==='fhir'?{bundle:JSON.parse(x.payload)}:(()=>{const p=JSON.parse(x.payload);return {sourceId:p.sourceId,studies:p.studies};})())}),true);
+    const confirmSynthetic=()=>Object.assign(el('input'),{type:'checkbox',name:'confirmSynthetic',required:true});
+    form('Stage fictional partner message (data exchange consent required)','interop/stage',[['Patient ID',patientPicker],['Protocol',choice('kind',kinds.map(x=>[x,x]))],['FHIR bundle / HL7 text / DICOM JSON {sourceId,studies}',Object.assign(el('textarea'),{name:'payload',rows:7,required:true})],['I confirm fictional data only and authorized staging',confirmSynthetic()]],x=>({patientId:x.patientId,kind:x.kind,synthetic:x.confirmSynthetic==='on',consent:x.confirmSynthetic==='on',...(x.kind==='hl7'?{message:x.payload}:x.kind==='fhir'?{bundle:JSON.parse(x.payload)}:(()=>{const p=JSON.parse(x.payload);return {sourceId:p.sourceId,studies:p.studies};})())}),true);
     if(is('admin','clinician')){
       const pending=d.interoperabilityInbox.filter(x=>x.state==='pending_review'&&x.created_by!==me.id);
       form('Review staged exchange (not clinical import)','interop/review',[['Message',choice('id',pending.map(x=>[x.id,x.kind+' · '+x.source_id]))],['Decision',choice('decision',[['accepted','Accept staging record'],['rejected','Reject']])]]);
-      form('Send authored fictional FHIR transaction to configured sandbox','interop/fhir/transaction',[['DEMO run identifier',field('runId')]],x=>({...x,synthetic:true,consent:true}),true);
+      form('Send authored fictional FHIR transaction to configured sandbox','interop/fhir/transaction',[['DEMO run identifier',field('runId')],['I authorize sending the authored fictional test fixture',confirmSynthetic()]],x=>({runId:x.runId,synthetic:x.confirmSynthetic==='on',consent:x.confirmSynthetic==='on'}),true);
     }
-    if(is('admin','clinician','radiology'))form('DICOMweb sandbox study lookup','interop/dicom/qido',[['StudyInstanceUID',field('studyInstanceUid')]],x=>({...x,synthetic:true,consent:true}),true);
+    if(is('admin','clinician','radiology'))form('DICOMweb sandbox study lookup','interop/dicom/qido',[['StudyInstanceUID',field('studyInstanceUid')],['I confirm an authorized synthetic sandbox study',confirmSynthetic()]],x=>({studyInstanceUid:x.studyInstanceUid,synthetic:x.confirmSynthetic==='on',consent:x.confirmSynthetic==='on'}),true);
   }
   form('Operational knowledge search (no medical advice)','knowledge',[['Synthetic question',field('query')]],x=>x,true);
   if(is('admin','operations'))form('Create bed','beds',[['Label',field('label')]]);
