@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
+import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {openStore} from './core.mjs';
 import {makeServer} from './server.mjs';
@@ -12,6 +13,7 @@ const server=makeServer(store,{origin});
 await new Promise(r=>server.listen(18080,'127.0.0.1',r));
 let browser,context,page,phase='launch';
 const failures=[];
+async function until(read,expected,label){const deadline=Date.now()+10000;let actual;do{actual=await read();if(actual===expected)return;await delay(50);}while(Date.now()<deadline);assert.equal(actual,expected,label);}
 async function step(name,fn){phase=name;console.log('[browser] '+name);await fn();console.log('[passed] '+name);}
 async function loginAs(account){
  await page.goto(origin+'/app/login');
@@ -81,7 +83,7 @@ try{
   await page.getByRole('button',{name:'Listen for one voice command'}).click();
   await page.getByRole('link',{name:'Open Care planner',exact:true}).waitFor();
   await page.getByRole('button',{name:'Transcribe one phrase'}).click();
-  await page.waitForFunction(()=>document.getElementById('caption').value==='open care planner');
+  await until(()=>page.locator('#caption').inputValue(),'open care planner','Local speech transcript');
   await page.getByRole('button',{name:'Clear transcript',exact:true}).click();
   assert.equal(await page.getByLabel('Editable transcript').inputValue(),'');
   await page.evaluate(()=>{Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:undefined});Object.defineProperty(window,'webkitSpeechRecognition',{configurable:true,value:undefined});});
@@ -199,7 +201,7 @@ try{
   await page.locator('#message[lang="hi-IN"]').waitFor();
   await page.getByRole('button',{name:'Enable offline guide'}).click();
   await page.getByText('Public guide saved for offline use on this browser.',{exact:false}).waitFor();
-  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+  await until(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),true,'Service worker controller');
   await page.context().setOffline(true);
   try{
    await page.reload();
