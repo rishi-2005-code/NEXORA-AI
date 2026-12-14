@@ -14,7 +14,7 @@ Implemented workflows include patient records, appointments, clinician review qu
 
 \`HealthcareIntegration\` supports import of FHIR R4 Bundles containing Patient, Encounter, Observation, Condition, AllergyIntolerance, MedicationRequest, DiagnosticReport, ServiceRequest, DocumentReference, Procedure, Immunization, Device, CarePlan and CareTeam resources. Patient resources are mapped to the local MRN. Supported non-Patient resources are stored as AES-256-GCM encrypted JSON payloads, linked to the local patient when a Patient reference can be resolved.
 
-A patient export returns a FHIR collection Bundle. EHR synchronization sends a FHIR transaction Bundle using PUT resource requests and requires an active patient `health_information_exchange` consent record. Before any FHIR import writes records, NEXORA runs a structural quality pass: duplicate resource identities, duplicate Bundle fullUrls and duplicate patient MRNs are hard errors; unresolved or missing Patient references and Bundle count mismatches are returned as warnings. The result includes resource counts and unresolved-reference counts. This is an import-consistency check, not a complete HL7 FHIR validator or terminology/profile conformance engine. This is a bounded R4 resource mapping and not a claim of complete profile, terminology or implementation-guide conformance. Validate every partner profile and transaction response in a sandbox before production exchange.
+A patient export returns a FHIR collection Bundle. EHR synchronization sends a FHIR transaction Bundle using PUT resource requests and requires an active patient `health_information_exchange` consent record. This is a bounded R4 resource mapping and not a claim of complete profile, terminology or implementation-guide conformance. Validate every partner profile and transaction response in a sandbox before production exchange.
 
 Configure an \`ehr_fhir\` IntegrationConnection with the FHIR base URL and a backend secret reference. Add the endpoint hostname to \`NEXORA_ALLOWED_INTEGRATION_HOSTS\`. If bearer authentication is needed, create a Base44 backend secret whose name begins \`NEXORA_INTEGRATION_\`, then save that variable name in the integration record. Never place the token itself in a database field, frontend variable or Git commit.
 
@@ -81,7 +81,7 @@ The repository already contains MFA login/management flows and social login entr
 
 The new FHIR ClinicalResource payloads are application-encrypted with AES-256-GCM and tenant/resource context binding. This does not encrypt every pre-existing entity field. Configure and verify Base44 platform encryption at rest, transport security, database backups, key management and entity-level row access controls for every clinical entity. Do not allow arbitrary browser SDK reads/writes to clinical entities; route access through the authenticated server functions.
 
-IntegrationHealthEvent stores the most recent health probes and partner-adapter call outcomes with HTTP status and elapsed milliseconds; the dashboard displays only the latest 100 events and does not claim an uptime SLA. AI governance rates summarize manually recorded clinician outcomes over the previous 30 days and up to 100 recent reviews; they are not model-accuracy or clinical-effectiveness metrics. AuditEvent is application-level logging, not an immutable audit vault. PrivacyRequest records workflow state, not legal fulfilment. Access/export requests can generate an audited, organization-scoped JSON package after an administrator moves the request to in_review. The package includes only the patient profile and linked records from the listed NEXORA entities, up to 250 newest rows per category; categories at the cap are marked as potentially truncated. Imported FHIR resources are decrypted only inside the authenticated server function. Session join URLs and unrelated account fields are excluded. Generating a package does not complete the request: an administrator must verify identity, deliver it through an approved secure channel, and record a substantive delivery note before completing the request. This is an operational aid, not an automatic statutory response or legal-compliance determination. PatientConsent is an operational register, not a verified digital signature or ABDM consent artefact. Complete privacy-impact assessment, applicable Indian data-protection and health-sector legal review, data-retention rules, breach response, access/correction/export/deletion procedures, penetration testing, disaster recovery and independent audit before real patient use. No repository commit can certify compliance.
+IntegrationHealthEvent stores the most recent health probes and partner-adapter call outcomes with HTTP status and elapsed milliseconds; the dashboard displays only the latest 100 events and does not claim an uptime SLA. AI governance rates summarize manually recorded clinician outcomes over the previous 30 days and up to 100 recent reviews; they are not model-accuracy or clinical-effectiveness metrics. AuditEvent is application-level logging, not an immutable audit vault. PrivacyRequest records workflow state, not legal fulfilment. Access/export requests can generate an audited, organization-scoped JSON package after an administrator moves the request to in_review. The package includes the patient profile and linked appointments, encounters, admissions, vitals, medications, clinical notes/reviews, lab orders/specimens/results, radiology orders/reports, consents, imaging metadata, clinical tasks, telehealth session metadata, invoices/payments, insurance claims, dispensing movements, AI review records and imported FHIR resources. Each category is limited to the 250 newest rows; categories at the cap are marked as potentially truncated. Imported FHIR resources are decrypted only inside the authenticated server function. Session join URLs and unrelated account fields are excluded. Generating a package does not complete the request: an administrator must verify identity, deliver it through an approved secure channel, and record a substantive delivery note before completing the request. This is an operational aid, not an automatic statutory response or legal-compliance determination. PatientConsent is an operational register, not a verified digital signature or ABDM consent artefact. Complete privacy-impact assessment, applicable Indian data-protection and health-sector legal review, data-retention rules, breach response, access/correction/export/deletion procedures, penetration testing, disaster recovery and independent audit before real patient use. No repository commit can certify compliance.
 
 ## First deployment and acceptance test
 
@@ -95,3 +95,45 @@ IntegrationHealthEvent stores the most recent health probes and partner-adapter 
 8. Complete clinical safety, security, privacy and regulatory acceptance before connecting live patients or operational emergency services.
 
 Run \`npm test\`, \`npm run lint\` and \`npm run build\`.
+
+
+## Hospital Information System core (HIS Core)
+
+Open \`/hospital-operations\` from the Enterprise workspace. The authenticated \`HospitalOperations\` function resolves active \`HospitalStaff\` membership and scopes records to the organization. Additional staff roles are available for receptionist, admissions officer, lab technician, radiologist, billing officer and inventory manager. Provision these roles through trusted hospital administration; they do not bypass the membership check.
+
+### Implemented internal workflows
+
+- **Facility / ward / bed master:** create facilities, wards and bed inventory. Occupancy is not a manually editable bed status; it is controlled by admission, transfer and discharge actions.
+- **OPD / IPD / emergency encounters:** patient check-in, department, complaint and encounter status tracking.
+- **Admission, transfer and discharge:** an active patient admission is assigned to an available bed. Transfer checks bed ownership and availability; discharge moves the prior bed into cleaning status. These operations use multiple entity writes and are not a database-level atomic transaction. Run concurrent-user acceptance tests and reconcile any interrupted workflow before production.
+- **Clinical notes:** structured subjective, objective, assessment and plan fields. A draft can be signed by its author. Signed notes are locked; corrections are represented as new amendment notes referencing the signed note.
+- **Laboratory:** clinician-created orders, specimen barcode generation, collection/receipt/rejection, result entry and reviewer verification. Test-code fields can store LOINC or local codes, but the application does not currently validate against an authoritative terminology catalogue or control analyzer instruments.
+- **Radiology:** imaging orders with modality, body site and indication, plus radiologist report drafts and author sign-off. This is a worklist/report workflow; it does not include pixel-data retrieval, a diagnostic viewer, DICOM storage, or AI image interpretation.
+- **Pharmacy inventory:** item/SKU master, batch and expiry metadata, on-hand quantities, stock receipts/returns/adjustments/write-offs, reorder-level indicators and dispensing against a verified medication order. Physical stock reconciliation, multi-location bin management, FEFO allocation, purchase orders, recalls and supplier EDI are not implemented.
+- **Billing and insurance:** INR invoices with server-calculated line totals, discount and tax; recorded payments; insurance claim registration and status tracking. This is an operational ledger, not a statutory tax invoice engine, accounting package, payment processor, insurer adjudication or NHCX submission service.
+
+### Command centre and reporting boundaries
+
+The HIS Core command centre reports encounter, admission, bed occupancy, laboratory, radiology, low-stock, invoice and claim indicators based on the newest records loaded by the dashboard (up to 250 per category). It labels those figures as a sample; they must not be treated as a complete hospital census, SLA, statutory report or accounting close.
+
+### External standards and integrations
+
+The integration registry can record endpoints for EHR/FHIR, ABDM/ABHA, HL7 v2, LIS, PACS/DICOMweb, SNOMED CT/LOINC terminology, NHCX, payment gateways, insurer claims, telehealth, pharmacy decision support and emergency dispatch. Saving or testing a generic endpoint is not equivalent to implementing its protocol.
+
+- **ABDM:** profile-level FHIR conformance, ABHA and HIP/HIU APIs, consent exchange callbacks, participant onboarding and formal sandbox/certification work remain to be completed.
+- **HL7 v2:** an interface engine, MLLP connectivity, message parsing, ACK/NACK, ORM/ORU mappings, retry queues and message reconciliation are not yet implemented.
+- **SNOMED CT / LOINC:** code fields are available in workflow records, but licensed/authorized terminology services, versioning, value-set bindings and coding governance are not yet connected.
+- **LIS / PACS:** partner-specific order/result and DICOMweb workflows need actual vendor endpoints, credentials, conformance testing and a production viewer/instrument interface.
+- **NHCX / insurers / payments:** registry entries only. Payer-specific transaction, preauthorization, claim submission, webhook, settlement and reconciliation APIs need partner implementation and approvals.
+
+### Production acceptance before live hospital use
+
+1. Publish the new Base44 entities and \`HospitalOperations\` function, plus the updated \`HospitalStaff\` and existing \`HospitalWorkspace\` definitions.
+2. Configure entity-level row security for every new entity and verify two-organization isolation across all new actions.
+3. Create synthetic facilities, wards, beds, patients and encounters. Test concurrent admissions, transfers, interrupted discharge and bed reconciliation.
+4. Run clinical-note author/signature/amendment tests with named test accounts; confirm that signed records cannot be edited.
+5. Test specimen barcode uniqueness, specimen rejection, result verification and radiology sign-off with qualified test roles.
+6. Reconcile inventory movements, expiry/batch records, invoices, split payments, overpayment rejection and claim status transitions against an approved test ledger.
+7. Complete security review, audit-retention design, backup/restore, load testing, clinical safety, local regulatory and privacy review before entering live patient or financial records.
+
+The internal workflows added here are software foundations. They do not certify clinical safety, accounting correctness, ABDM conformance, DPDP compliance or production readiness.

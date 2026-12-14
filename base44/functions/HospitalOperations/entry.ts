@@ -2,9 +2,9 @@ import { createClientFromRequest } from "npm:@base44/sdk@0.8.63";
 import {
   assertAdmissionCanBeDischarged,
   assertBedCanBeAllocated,
+  calculateInvoiceTotals,
   summarizeHospitalOperations
 } from "../../../src/lib/hospitalWorkflow.mjs";
-import { calculateInvoiceTotals } from "../../../src/lib/hospitalWorkflow.mjs";
 
 const ROLES = [
   "hospital_admin", "clinician", "nurse", "pharmacist", "operations", "analyst",
@@ -13,6 +13,8 @@ const ROLES = [
 ];
 const ADMIN = ["hospital_admin"];
 const CLINICAL = ["hospital_admin", "clinician"];
+const NOTE_WRITERS = ["hospital_admin", "clinician", "nurse"];
+const PATIENT_READ_ROLES = ["hospital_admin", "clinician", "nurse"];
 const FRONT_DESK = ["hospital_admin", "receptionist", "admissions_officer", "operations"];
 const ADMISSIONS = ["hospital_admin", "admissions_officer", "operations", "nurse"];
 const LAB = ["hospital_admin", "lab_technician"];
@@ -26,7 +28,6 @@ const req = (value, label, max = 200) => {
   return valueText;
 };
 const json = (data, status = 200) => Response.json(data, { status });
-const id = () => crypto.randomUUID();
 const number = (prefix) => prefix + "-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
 
 export default async function(request) {
@@ -88,46 +89,74 @@ export default async function(request) {
 
     if (body.action === "dashboard") {
       assertRole(ROLES);
-      const [facilities, wards, beds, encounters, admissions, notes, labOrders, radiologyOrders, invoices, claims] = await Promise.all([
+      const patientAccess = [...PATIENT_READ_ROLES, ...FRONT_DESK, ...ADMISSIONS, ...LAB, ...RADIOLOGY, ...BILLING].includes(role);
+      const canSeeEncounters = [...FRONT_DESK, ...ADMISSIONS, ...CLINICAL].includes(role);
+      const [facilities, wards, beds, patients, encounters, admissions, notes, labOrders, specimens, labResults,
+        radiologyOrders, radiologyReports, stockItems, stockMovements, medicationOrders, invoices, claims] = await Promise.all([
         service.entities.Facility.filter({ organization_id: orgId }, "-created_date", 100),
         service.entities.Ward.filter({ organization_id: orgId }, "-created_date", 250),
         service.entities.Bed.filter({ organization_id: orgId }, "-created_date", 250),
-        service.entities.Encounter.filter({ organization_id: orgId }, "-created_date", 250),
-        service.entities.Admission.filter({ organization_id: orgId }, "-created_date", 250),
-        service.entities.ClinicalNote.filter({ organization_id: orgId }, "-created_date", 100),
-        service.entities.LabOrder.filter({ organization_id: orgId }, "-created_date", 250),
-        service.entities.RadiologyOrder.filter({ organization_id: orgId }, "-created_date", 250),
-        service.entities.HospitalInvoice.filter({ organization_id: orgId }, "-created_date", 250),
-        service.entities.InsuranceClaim.filter({ organization_id: orgId }, "-created_date", 100)
+        patientAccess ? service.entities.PatientRecord.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        canSeeEncounters ? service.entities.Encounter.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        ADMISSIONS.includes(role) ? service.entities.Admission.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        NOTE_WRITERS.includes(role) ? service.entities.ClinicalNote.filter({ organization_id: orgId }, "-created_date", 100) : [],
+        [...LAB, ...CLINICAL].includes(role) ? service.entities.LabOrder.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        LAB.includes(role) ? service.entities.LabSpecimen.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        [...LAB, ...CLINICAL].includes(role) ? service.entities.LabResult.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        [...RADIOLOGY, ...CLINICAL].includes(role) ? service.entities.RadiologyOrder.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        [...RADIOLOGY, ...CLINICAL].includes(role) ? service.entities.RadiologyReport.filter({ organization_id: orgId }, "-created_date", 100) : [],
+        INVENTORY.includes(role) ? service.entities.StockItem.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        INVENTORY.includes(role) ? service.entities.StockMovement.filter({ organization_id: orgId }, "-created_date", 100) : [],
+        INVENTORY.includes(role) ? service.entities.MedicationOrder.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        BILLING.includes(role) ? service.entities.HospitalInvoice.filter({ organization_id: orgId }, "-created_date", 250) : [],
+        BILLING.includes(role) ? service.entities.InsuranceClaim.filter({ organization_id: orgId }, "-created_date", 100) : []
       ]);
       const metrics = summarizeHospitalOperations({
         encounters, admissions, beds, lab_orders: labOrders,
         radiology_orders: radiologyOrders, invoices
       });
+      const lowStock = stockItems.filter((item) => item.status === "active" && Number(item.on_hand_quantity || 0) <= Number(item.reorder_level || 0)).length;
       return json({
         organization_id: orgId,
-        staff: { display_name: membership.display_name || actor.full_name || actor.email, role },
+        staff: { user_id: actor.id, display_name: membership.display_name || actor.full_name || actor.email, role },
         data: {
-          facilities, wards, beds, encounters, admissions, clinical_notes: notes,
-          lab_orders: labOrders, radiology_orders: radiologyOrders,
-          invoices, insurance_claims: claims
+          facilities, wards, beds,
+          patients: patients.map(({ id, mrn, patient_name, status }) => ({ id, mrn, patient_name, status })),
+          encounters, admissions, clinical_notes: notes,
+          lab_orders: labOrders, lab_specimens: specimens, lab_results: labResults,
+          radiology_orders: radiologyOrders, radiology_reports: radiologyReports,
+          stock_items: stockItems, stock_movements: stockMovements,
+          medication_orders: medicationOrders, invoices, insurance_claims: claims
         },
-        metrics,
+        metrics: {
+          ...metrics,
+          facilities_loaded: facilities.length,
+          wards_loaded: wards.length,
+          active_encounters_loaded: encounters.filter((item) => !["completed", "cancelled"].includes(item.status)).length,
+          drafts_to_sign_loaded: notes.filter((item) => item.status === "draft").length,
+          unverified_lab_results_loaded: labResults.filter((item) => item.status === "draft").length,
+          radiology_reports_to_finalize_loaded: radiologyReports.filter((item) => item.status === "draft").length,
+          low_stock_items_loaded: lowStock,
+          invoices_loaded: invoices.length,
+          claims_open_loaded: claims.filter((item) => !["rejected", "settled"].includes(item.status)).length
+        },
         capabilities: {
           configure_facilities: ADMIN.includes(role),
-          manage_beds: ADMIN.includes(role) || ["operations", "admissions_officer"].includes(role),
+          manage_beds: [...ADMIN, "operations", "admissions_officer"].includes(role),
           register_encounters: [...FRONT_DESK, ...CLINICAL, "nurse"].includes(role),
           manage_admissions: ADMISSIONS.includes(role),
-          write_clinical_notes: CLINICAL.includes(role),
+          write_clinical_notes: NOTE_WRITERS.includes(role),
+          clinical_orders: CLINICAL.includes(role),
+          manage_consultation: CLINICAL.includes(role),
           manage_lab: LAB.includes(role),
-          verify_lab: LAB.includes(role) || CLINICAL.includes(role),
+          verify_lab: [...LAB, ...CLINICAL].includes(role),
           manage_radiology: RADIOLOGY.includes(role),
           billing: BILLING.includes(role),
-          inventory: INVENTORY.includes(role)
+          inventory: INVENTORY.includes(role),
+          patient_picker: patientAccess
         }
       });
     }
-
     if (body.action === "facility_create") {
       assertRole(ADMIN);
       const facility = await service.entities.Facility.create({
@@ -142,7 +171,7 @@ export default async function(request) {
     }
 
     if (body.action === "ward_create") {
-      assertRole([...ADMIN, "operations"]);
+      assertRole([...ADMIN, "operations", "admissions_officer"]);
       const facility = await ensureFacility(req(body.facility_id, "Facility", 120));
       const ward = await service.entities.Ward.create({
         organization_id: orgId, facility_id: facility.id,
@@ -240,9 +269,10 @@ export default async function(request) {
       });
       try {
         await service.entities.Bed.update(bed.id, { status: "occupied", current_admission_id: admission.id });
-        await service.entities.Encounter.update(encounter.id, { status: "in_consultation" });
+        await service.entities.Encounter.update(encounter.id, { status: "waiting" });
       } catch (error) {
         await service.entities.Admission.update(admission.id, { status: "cancelled" });
+        await service.entities.Bed.update(bed.id, { status: "available", current_admission_id: "" });
         throw error;
       }
       await audit("admission.created", "Admission", admission.id, { bed_id: bed.id, ward_id: ward.id });
@@ -267,7 +297,7 @@ export default async function(request) {
         await service.entities.Bed.update(destination.id, { status: "available", current_admission_id: "" });
         throw error;
       }
-      await service.entities.Bed.update(previous.id, { status: "available", current_admission_id: "" });
+      await service.entities.Bed.update(previous.id, { status: "cleaning", current_admission_id: "" });
       await audit("admission.transferred", "Admission", admission.id, { from_bed_id: previous.id, to_bed_id: destination.id });
       return json({ admission_id: admission.id, from_bed_id: previous.id, to_bed_id: destination.id });
     }
@@ -292,7 +322,9 @@ export default async function(request) {
 
 
     if (body.action === "clinical_note_create") {
-      assertRole(CLINICAL);
+      assertRole(NOTE_WRITERS);
+      const noteType = ["consultation", "progress", "nursing", "discharge", "procedure", "other"].includes(body.note_type) ? body.note_type : "consultation";
+      if (role === "nurse" && noteType !== "nursing") throw new Error("Nursing staff can create nursing notes only.");
       const patient = await ensurePatient(req(body.patient_record_id, "Patient", 120));
       const encounter = await getEncounter(req(body.encounter_id, "Encounter", 120));
       if (!encounter || encounter.patient_record_id !== patient.id) throw new Error("Select an encounter belonging to this patient.");
@@ -307,7 +339,7 @@ export default async function(request) {
       const note = await service.entities.ClinicalNote.create({
         organization_id: orgId, facility_id: facilityId,
         patient_record_id: patient.id, encounter_id: encounter.id,
-        note_type: ["consultation", "progress", "nursing", "discharge", "procedure", "other"].includes(body.note_type) ? body.note_type : "consultation",
+        note_type: noteType,
         title: txt(body.title, 160),
         subjective: txt(body.subjective, 5000), objective: txt(body.objective, 5000),
         assessment: txt(body.assessment, 5000), plan: txt(body.plan, 5000),
@@ -318,7 +350,7 @@ export default async function(request) {
     }
 
     if (body.action === "clinical_note_sign") {
-      assertRole(CLINICAL);
+      assertRole(NOTE_WRITERS);
       const note = await findScoped("ClinicalNote", req(body.note_id, "Clinical note", 120));
       if (!note) return json({ error: "Clinical note not found." }, 404);
       if (note.author_user_id !== actor.id) throw new Error("Only the note author can sign this draft.");
@@ -395,7 +427,7 @@ export default async function(request) {
         organization_id: orgId, facility_id: order.facility_id || facilityId,
         lab_order_id: order.id, lab_specimen_id: specimen.id, patient_record_id: order.patient_record_id,
         analyte: req(body.analyte, "Analyte", 160), value: txt(body.value, 300),
-        numeric_value: Number.isFinite(Number(body.numeric_value)) && txt(String(body.numeric_value), 60) ? Number(body.numeric_value) : null,
+        numeric_value: body.numeric_value !== null && body.numeric_value !== undefined && body.numeric_value !== "" && Number.isFinite(Number(body.numeric_value)) ? Number(body.numeric_value) : null,
         unit: txt(body.unit, 60), reference_range: txt(body.reference_range, 160),
         abnormal_flag: ["none", "low", "high", "critical", "unknown"].includes(body.abnormal_flag) ? body.abnormal_flag : "unknown",
         method: txt(body.method, 160), comments: txt(body.comments, 1000),
@@ -411,7 +443,7 @@ export default async function(request) {
       const result = await findScoped("LabResult", req(body.lab_result_id, "Lab result", 120));
       if (!result) return json({ error: "Lab result not found." }, 404);
       if (result.status !== "draft") throw new Error("Only a draft lab result can be verified. Create an amendment for a signed result.");
-      if (!txt(result.value, 300) && result.numeric_value === null) throw new Error("A result value is required before verification.");
+      if (!txt(result.value, 300) && (result.numeric_value === null || result.numeric_value === undefined)) throw new Error("A result value is required before verification.");
       const updated = await service.entities.LabResult.update(result.id, {
         status: "verified", verified_by: actor.id, verified_at: new Date().toISOString()
       });
@@ -506,8 +538,9 @@ export default async function(request) {
         if (!medicationOrder || medicationOrder.verification_status !== "verified" || medicationOrder.dispensing_status === "dispensed") {
           throw new Error("Only a verified, not-yet-dispensed medication order can be dispensed.");
         }
-        if (item.generic_name && item.generic_name.toLowerCase() !== medicationOrder.medicine_name.toLowerCase()) {
-          throw new Error("The selected stock item does not match the prescribed medicine name.");
+        const stockMedicineName = txt(item.generic_name, 160) || txt(item.name, 160);
+        if (stockMedicineName.toLowerCase() !== medicationOrder.medicine_name.toLowerCase()) {
+          throw new Error("The selected stock item name does not match the prescribed medicine. Reconcile the medicine catalogue before dispensing.");
         }
         if (medicationOrder.patient_record_id !== txt(body.patient_record_id, 120)) {
           throw new Error("The patient reference does not match the medication order.");
@@ -518,8 +551,14 @@ export default async function(request) {
       const after = increase ? before + quantity : before - quantity;
       if (after < 0) throw new Error("Insufficient stock. This movement would make inventory negative.");
       await service.entities.StockItem.update(item.id, { on_hand_quantity: after });
+      let medicationUpdated = false;
+      let movement;
       try {
-        const movement = await service.entities.StockMovement.create({
+        if (medicationOrder) {
+          await service.entities.MedicationOrder.update(medicationOrder.id, { dispensing_status: "dispensed" });
+          medicationUpdated = true;
+        }
+        movement = await service.entities.StockMovement.create({
           organization_id: orgId, facility_id: item.facility_id || facilityId,
           stock_item_id: item.id, movement_type: movementType,
           quantity, quantity_before: before, quantity_after: after,
@@ -529,15 +568,15 @@ export default async function(request) {
           patient_record_id: medicationOrder?.patient_record_id || "",
           notes: txt(body.notes, 1000), performed_by: actor.id, performed_at: new Date().toISOString()
         });
-        if (medicationOrder) {
-          await service.entities.MedicationOrder.update(medicationOrder.id, { dispensing_status: "dispensed" });
-        }
-        await audit("stock.movement_recorded", "StockMovement", movement.id, { stock_item_id: item.id, movement_type: movementType, quantity, quantity_after: after });
-        return json({ stock_movement: movement, quantity_after: after });
       } catch (error) {
         await service.entities.StockItem.update(item.id, { on_hand_quantity: before });
+        if (medicationUpdated && medicationOrder) {
+          await service.entities.MedicationOrder.update(medicationOrder.id, { dispensing_status: "not_dispensed" });
+        }
         throw error;
       }
+      await audit("stock.movement_recorded", "StockMovement", movement.id, { stock_item_id: item.id, movement_type: movementType, quantity, quantity_after: after });
+      return json({ stock_movement: movement, quantity_after: after });
     }
 
     if (body.action === "invoice_create") {
@@ -576,7 +615,7 @@ export default async function(request) {
       if (amount > remaining) throw new Error("Payment exceeds the outstanding invoice balance.");
       const payment = await service.entities.InvoicePayment.create({
         organization_id: orgId, facility_id: invoice.facility_id || facilityId,
-        invoice_id: invoice.id, payment_reference: number("PAY"), amount, currency: "INR",
+        invoice_id: invoice.id, patient_record_id: invoice.patient_record_id, payment_reference: number("PAY"), amount, currency: "INR",
         payment_method: ["cash", "card", "upi", "bank_transfer", "insurance", "other"].includes(body.payment_method) ? body.payment_method : "other",
         transaction_reference: txt(body.transaction_reference, 160),
         received_at: new Date().toISOString(), received_by: actor.id, notes: txt(body.notes, 1000)

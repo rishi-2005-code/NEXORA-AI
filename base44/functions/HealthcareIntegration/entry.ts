@@ -163,7 +163,7 @@ export default async function(request) {
     if (action === "configure_integration") {
       assertRole(ADMIN);
       const key = txt(body.integration_key, 80);
-      const allowedKeys = ["ehr_fhir", "abdm_abha", "lis", "pacs", "telehealth", "pharmacy", "wearable_vendor", "analytics", "emergency_dispatch"];
+      const allowedKeys = ["ehr_fhir", "abdm_abha", "lis", "pacs", "telehealth", "pharmacy", "wearable_vendor", "analytics", "emergency_dispatch", "hl7_v2", "nhcx", "terminology_service", "payment_gateway", "insurer_claims"];
       if (!allowedKeys.includes(key)) throw new Error("Select a supported integration type.");
       const endpoint = txt(body.endpoint_url, 1000);
       if (endpoint) safeEndpoint(endpoint);
