@@ -1,0 +1,75 @@
+{
+  "name": "RadiologyOrder",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "encounter_id": {
+      "type": "string",
+      "required": true
+    },
+    "order_number": {
+      "type": "string",
+      "required": true
+    },
+    "modality": {
+      "type": "string",
+      "enum": [
+        "XR",
+        "CT",
+        "MR",
+        "US",
+        "DX",
+        "MG",
+        "other"
+      ],
+      "default": "other"
+    },
+    "body_site": {
+      "type": "string"
+    },
+    "clinical_indication": {
+      "type": "string"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "routine",
+        "urgent",
+        "stat"
+      ],
+      "default": "routine"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ordered",
+        "scheduled",
+        "in_progress",
+        "report_pending",
+        "reported",
+        "cancelled"
+      ],
+      "default": "ordered"
+    },
+    "ordered_by": {
+      "type": "string"
+    },
+    "ordered_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "external_accession_number": {
+      "type": "string"
+    }
+  }
+}

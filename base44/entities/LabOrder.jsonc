@@ -1,0 +1,65 @@
+{
+  "name": "LabOrder",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "encounter_id": {
+      "type": "string",
+      "required": true
+    },
+    "order_number": {
+      "type": "string",
+      "required": true
+    },
+    "test_name": {
+      "type": "string",
+      "required": true
+    },
+    "test_code": {
+      "type": "string"
+    },
+    "specimen_type": {
+      "type": "string"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "routine",
+        "urgent",
+        "stat"
+      ],
+      "default": "routine"
+    },
+    "clinical_indication": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ordered",
+        "collected",
+        "processing",
+        "completed",
+        "cancelled"
+      ],
+      "default": "ordered"
+    },
+    "ordered_by": {
+      "type": "string"
+    },
+    "ordered_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

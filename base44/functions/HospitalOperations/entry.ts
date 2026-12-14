@@ -289,6 +289,187 @@ export default async function(request) {
       return json({ admission: updated, bed_status: "cleaning" });
     }
 
+
+    if (body.action === "clinical_note_create") {
+      assertRole(CLINICAL);
+      const patient = await ensurePatient(req(body.patient_record_id, "Patient", 120));
+      const encounter = await getEncounter(req(body.encounter_id, "Encounter", 120));
+      if (!encounter || encounter.patient_record_id !== patient.id) throw new Error("Select an encounter belonging to this patient.");
+      if (["completed", "cancelled"].includes(encounter.status)) throw new Error("A clinical note cannot be started against a closed encounter.");
+      const amendsId = txt(body.amends_note_id, 120);
+      if (amendsId) {
+        const original = await findScoped("ClinicalNote", amendsId);
+        if (!original || original.patient_record_id !== patient.id || original.encounter_id !== encounter.id || original.status !== "signed") {
+          throw new Error("An amendment must reference a signed note for this patient and encounter.");
+        }
+      }
+      const note = await service.entities.ClinicalNote.create({
+        organization_id: orgId, facility_id: facilityId,
+        patient_record_id: patient.id, encounter_id: encounter.id,
+        note_type: ["consultation", "progress", "nursing", "discharge", "procedure", "other"].includes(body.note_type) ? body.note_type : "consultation",
+        title: txt(body.title, 160),
+        subjective: txt(body.subjective, 5000), objective: txt(body.objective, 5000),
+        assessment: txt(body.assessment, 5000), plan: txt(body.plan, 5000),
+        status: "draft", author_user_id: actor.id, amends_note_id: amendsId
+      });
+      await audit("clinical_note.created", "ClinicalNote", note.id, { patient_record_id: patient.id, encounter_id: encounter.id, amendment: Boolean(amendsId) });
+      return json({ clinical_note: note });
+    }
+
+    if (body.action === "clinical_note_sign") {
+      assertRole(CLINICAL);
+      const note = await findScoped("ClinicalNote", req(body.note_id, "Clinical note", 120));
+      if (!note) return json({ error: "Clinical note not found." }, 404);
+      if (note.author_user_id !== actor.id) throw new Error("Only the note author can sign this draft.");
+      if (note.status !== "draft") throw new Error("Only a draft clinical note can be signed. Create an amendment instead of editing a signed note.");
+      if (![note.subjective, note.objective, note.assessment, note.plan].some((value) => txt(value, 5000))) {
+        throw new Error("Add clinical note content before signing.");
+      }
+      const updated = await service.entities.ClinicalNote.update(note.id, { status: "signed", signed_at: new Date().toISOString() });
+      await audit("clinical_note.signed", "ClinicalNote", note.id, { patient_record_id: note.patient_record_id, encounter_id: note.encounter_id });
+      return json({ clinical_note: updated });
+    }
+
+    if (body.action === "lab_order_create") {
+      assertRole(CLINICAL);
+      const patient = await ensurePatient(req(body.patient_record_id, "Patient", 120));
+      const encounter = await getEncounter(req(body.encounter_id, "Encounter", 120));
+      if (!encounter || encounter.patient_record_id !== patient.id || ["completed", "cancelled"].includes(encounter.status)) {
+        throw new Error("An open encounter belonging to this patient is required for a lab order.");
+      }
+      const order = await service.entities.LabOrder.create({
+        organization_id: orgId, facility_id: facilityId, patient_record_id: patient.id, encounter_id: encounter.id,
+        order_number: number("LAB"), test_name: req(body.test_name, "Test name", 160),
+        test_code: txt(body.test_code, 80), specimen_type: txt(body.specimen_type, 100),
+        priority: ["routine", "urgent", "stat"].includes(body.priority) ? body.priority : "routine",
+        clinical_indication: txt(body.clinical_indication, 1000),
+        status: "ordered", ordered_by: actor.id, ordered_at: new Date().toISOString()
+      });
+      await audit("lab_order.created", "LabOrder", order.id, { patient_record_id: patient.id, priority: order.priority });
+      return json({ lab_order: order });
+    }
+
+    if (body.action === "lab_specimen_collect") {
+      assertRole(LAB);
+      const order = await findScoped("LabOrder", req(body.lab_order_id, "Lab order", 120));
+      if (!order || order.status === "cancelled") throw new Error("An active lab order in this organization is required.");
+      const specimen = await service.entities.LabSpecimen.create({
+        organization_id: orgId, facility_id: order.facility_id || facilityId,
+        lab_order_id: order.id, patient_record_id: order.patient_record_id,
+        barcode: "NXR-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase(),
+        specimen_type: txt(body.specimen_type, 100) || order.specimen_type || "unspecified",
+        collection_site: txt(body.collection_site, 120),
+        status: "collected", collected_at: new Date().toISOString(), collected_by: actor.id
+      });
+      await service.entities.LabOrder.update(order.id, { status: "collected" });
+      await audit("lab_specimen.collected", "LabSpecimen", specimen.id, { lab_order_id: order.id, barcode: specimen.barcode });
+      return json({ specimen });
+    }
+
+    if (body.action === "lab_specimen_receive") {
+      assertRole(LAB);
+      const specimen = await findScoped("LabSpecimen", req(body.specimen_id, "Specimen", 120));
+      if (!specimen) return json({ error: "Specimen not found." }, 404);
+      if (["rejected", "processing"].includes(specimen.status)) throw new Error("This specimen cannot be received from its current status.");
+      const status = body.status === "rejected" ? "rejected" : "received";
+      const reason = txt(body.rejection_reason, 500);
+      if (status === "rejected" && !reason) throw new Error("A rejection reason is required.");
+      const updated = await service.entities.LabSpecimen.update(specimen.id, {
+        status, received_at: new Date().toISOString(), received_by: actor.id, rejection_reason: reason
+      });
+      if (status === "received") await service.entities.LabOrder.update(specimen.lab_order_id, { status: "processing" });
+      await audit("lab_specimen." + status, "LabSpecimen", specimen.id, { lab_order_id: specimen.lab_order_id });
+      return json({ specimen: updated });
+    }
+
+    if (body.action === "lab_result_enter") {
+      assertRole(LAB);
+      const order = await findScoped("LabOrder", req(body.lab_order_id, "Lab order", 120));
+      const specimen = await findScoped("LabSpecimen", req(body.specimen_id, "Specimen", 120));
+      if (!order || !specimen || specimen.lab_order_id !== order.id || specimen.patient_record_id !== order.patient_record_id) {
+        throw new Error("The selected specimen must belong to the selected lab order and patient.");
+      }
+      if (!["received", "processing"].includes(specimen.status)) throw new Error("Only a received specimen can have a result entered.");
+      const result = await service.entities.LabResult.create({
+        organization_id: orgId, facility_id: order.facility_id || facilityId,
+        lab_order_id: order.id, lab_specimen_id: specimen.id, patient_record_id: order.patient_record_id,
+        analyte: req(body.analyte, "Analyte", 160), value: txt(body.value, 300),
+        numeric_value: Number.isFinite(Number(body.numeric_value)) && txt(String(body.numeric_value), 60) ? Number(body.numeric_value) : null,
+        unit: txt(body.unit, 60), reference_range: txt(body.reference_range, 160),
+        abnormal_flag: ["none", "low", "high", "critical", "unknown"].includes(body.abnormal_flag) ? body.abnormal_flag : "unknown",
+        method: txt(body.method, 160), comments: txt(body.comments, 1000),
+        status: "draft", entered_by: actor.id
+      });
+      await service.entities.LabOrder.update(order.id, { status: "processing" });
+      await audit("lab_result.entered", "LabResult", result.id, { lab_order_id: order.id, lab_specimen_id: specimen.id });
+      return json({ lab_result: result });
+    }
+
+    if (body.action === "lab_result_verify") {
+      assertRole([...LAB, ...CLINICAL]);
+      const result = await findScoped("LabResult", req(body.lab_result_id, "Lab result", 120));
+      if (!result) return json({ error: "Lab result not found." }, 404);
+      if (result.status !== "draft") throw new Error("Only a draft lab result can be verified. Create an amendment for a signed result.");
+      if (!txt(result.value, 300) && result.numeric_value === null) throw new Error("A result value is required before verification.");
+      const updated = await service.entities.LabResult.update(result.id, {
+        status: "verified", verified_by: actor.id, verified_at: new Date().toISOString()
+      });
+      const siblingResults = await service.entities.LabResult.filter({ organization_id: orgId, lab_order_id: result.lab_order_id }, "-created_date", 100);
+      if (siblingResults.every((item) => item.id === result.id || item.status === "verified")) {
+        await service.entities.LabOrder.update(result.lab_order_id, { status: "completed" });
+      }
+      await audit("lab_result.verified", "LabResult", result.id, { lab_order_id: result.lab_order_id });
+      return json({ lab_result: updated });
+    }
+
+    if (body.action === "radiology_order_create") {
+      assertRole(CLINICAL);
+      const patient = await ensurePatient(req(body.patient_record_id, "Patient", 120));
+      const encounter = await getEncounter(req(body.encounter_id, "Encounter", 120));
+      if (!encounter || encounter.patient_record_id !== patient.id || ["completed", "cancelled"].includes(encounter.status)) {
+        throw new Error("An open encounter belonging to this patient is required for an imaging order.");
+      }
+      const order = await service.entities.RadiologyOrder.create({
+        organization_id: orgId, facility_id: facilityId, patient_record_id: patient.id, encounter_id: encounter.id,
+        order_number: number("RAD"),
+        modality: ["XR", "CT", "MR", "US", "DX", "MG", "other"].includes(body.modality) ? body.modality : "other",
+        body_site: txt(body.body_site, 120), clinical_indication: req(body.clinical_indication, "Clinical indication", 1000),
+        priority: ["routine", "urgent", "stat"].includes(body.priority) ? body.priority : "routine",
+        status: "ordered", ordered_by: actor.id, ordered_at: new Date().toISOString(),
+        external_accession_number: txt(body.external_accession_number, 120)
+      });
+      await audit("radiology_order.created", "RadiologyOrder", order.id, { patient_record_id: patient.id, modality: order.modality });
+      return json({ radiology_order: order });
+    }
+
+    if (body.action === "radiology_report_draft") {
+      assertRole(RADIOLOGY);
+      const order = await findScoped("RadiologyOrder", req(body.radiology_order_id, "Radiology order", 120));
+      if (!order || ["reported", "cancelled"].includes(order.status)) throw new Error("An active radiology order is required.");
+      const report = await service.entities.RadiologyReport.create({
+        organization_id: orgId, facility_id: order.facility_id || facilityId,
+        radiology_order_id: order.id, patient_record_id: order.patient_record_id,
+        report_text: txt(body.report_text, 5000), findings: txt(body.findings, 4000),
+        impression: txt(body.impression, 2000), comparison: txt(body.comparison, 1000),
+        status: "draft", radiologist_user_id: actor.id
+      });
+      await service.entities.RadiologyOrder.update(order.id, { status: "report_pending" });
+      await audit("radiology_report.drafted", "RadiologyReport", report.id, { radiology_order_id: order.id });
+      return json({ radiology_report: report });
+    }
+
+    if (body.action === "radiology_report_finalize") {
+      assertRole(RADIOLOGY);
+      const report = await findScoped("RadiologyReport", req(body.report_id, "Radiology report", 120));
+      if (!report) return json({ error: "Radiology report not found." }, 404);
+      if (report.radiologist_user_id !== actor.id || report.status !== "draft") throw new Error("Only the author can finalize their own draft radiology report.");
+      if (!txt(report.findings, 4000) && !txt(report.impression, 2000)) throw new Error("Record findings or an impression before finalizing.");
+      const updated = await service.entities.RadiologyReport.update(report.id, { status: "final", signed_at: new Date().toISOString() });
+      await service.entities.RadiologyOrder.update(report.radiology_order_id, { status: "reported" });
+      await audit("radiology_report.finalized", "RadiologyReport", report.id, { radiology_order_id: report.radiology_order_id });
+      return json({ radiology_report: updated });
+    }
+
     return json({ error: "Unsupported hospital operations action." }, 400);
   } catch (error) {
     return json({ error: error?.message || "Hospital operations request failed." }, 400);

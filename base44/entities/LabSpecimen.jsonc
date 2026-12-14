@@ -1,0 +1,58 @@
+{
+  "name": "LabSpecimen",
+  "type": "object",
+  "properties": {
+    "organization_id": {
+      "type": "string",
+      "required": true
+    },
+    "facility_id": {
+      "type": "string"
+    },
+    "lab_order_id": {
+      "type": "string",
+      "required": true
+    },
+    "patient_record_id": {
+      "type": "string",
+      "required": true
+    },
+    "barcode": {
+      "type": "string",
+      "required": true
+    },
+    "specimen_type": {
+      "type": "string"
+    },
+    "collection_site": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "collected",
+        "received",
+        "processing",
+        "rejected"
+      ],
+      "default": "collected"
+    },
+    "collected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "collected_by": {
+      "type": "string"
+    },
+    "received_by": {
+      "type": "string"
+    },
+    "rejection_reason": {
+      "type": "string"
+    }
+  }
+}
