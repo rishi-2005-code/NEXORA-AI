@@ -29,8 +29,8 @@ export function stockProjection(onHand, dailyUse, leadDays) {
   requireThat([onHand,dailyUse,leadDays].every(n=>typeof n==='number' && Number.isFinite(n) && n>=0 && n<=1e9),400,'Invalid inventory inputs');
   return { daysRemaining:dailyUse ? Math.floor(onHand/dailyUse) : null, reorderQuantity: Math.max(0,Math.ceil(dailyUse*leadDays-onHand)), method:'deterministic planning estimate; not a purchasing decision' };
 }
-export function openStore(path = ':memory:') {
-  const db = new DatabaseSync(path);
+export function openStore(path = ':memory:', database = null) {
+  const db = database || new DatabaseSync(path);
   db.exec(`
     PRAGMA foreign_keys=ON;
     PRAGMA busy_timeout=5000;

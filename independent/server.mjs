@@ -91,7 +91,8 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
   });
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const store=openStore(process.env.NEXORA_DB||'nexora-demo.sqlite');
+  const database=process.env.DATABASE_URL?(await import('./postgres.mjs')).openPostgres(process.env.DATABASE_URL,{allowLocal:process.env.NEXORA_PG_LOCAL==='1'}):null;
+  const store=openStore(process.env.NEXORA_DB||'nexora-demo.sqlite',database);
   if(process.argv[2]==='create-user'){
     const {NEXORA_ORG:org,NEXORA_EMAIL:email,NEXORA_PASSWORD:password,NEXORA_ROLE:role='admin'}=process.env;
     store.createUser({org,email,password,role});console.log('Account created');store.db.close();
