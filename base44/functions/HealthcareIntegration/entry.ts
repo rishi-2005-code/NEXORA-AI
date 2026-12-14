@@ -172,6 +172,16 @@ export default async function(request) {
       assertRole(CLINICAL);
       const checked = validateFhirBundle(body.bundle);
       if (!checked.valid) return json({ error: checked.errors.join(" ") }, 400);
+      const nonPatientEntries = checked.entries.filter((item) => item.resource.resourceType !== "Patient");
+      const encryptionKey = env("NEXORA_PHI_ENCRYPTION_KEY");
+      if (nonPatientEntries.length && !encryptionKey) {
+        throw new Error("Configure the 32-byte NEXORA_PHI_ENCRYPTION_KEY backend secret before importing non-Patient clinical resources.");
+      }
+      if (nonPatientEntries.length) {
+        await encryptClinicalPayload({ preflight: true }, encryptionKey, {
+          organizationId: orgId, resourceType: "FHIRImportPreflight", resourceId: "key-check"
+        });
+      }
       const patientMap = new Map();
       const allPatients = await service.entities.PatientRecord.filter({ organization_id: orgId }, "-created_date", 500);
       let importedPatients = 0;
@@ -192,10 +202,6 @@ export default async function(request) {
         if (entry.fullUrl) patientMap.set(txt(entry.fullUrl, 200), local.id);
         patientMap.set(normalized.mrn, local.id);
       }
-      const nonPatientEntries = checked.entries.filter((item) => item.resource.resourceType !== "Patient");
-      if (nonPatientEntries.length && !env("NEXORA_PHI_ENCRYPTION_KEY")) {
-        throw new Error("Configure the 32-byte NEXORA_PHI_ENCRYPTION_KEY backend secret before importing non-Patient clinical resources.");
-      }
       const existingResources = await service.entities.ClinicalResource.filter({ organization_id: orgId }, "-created_date", 500);
       let importedResources = 0;
       let unresolvedResources = 0;
@@ -206,7 +212,7 @@ export default async function(request) {
         const patientRef = getFhirPatientReference(resource);
         const patientId = patientMap.get(patientRef) || "";
         if (!patientId) unresolvedResources += 1;
-        const encrypted = await encryptClinicalPayload(resource, env("NEXORA_PHI_ENCRYPTION_KEY"), {
+        const encrypted = await encryptClinicalPayload(resource, encryptionKey, {
           organizationId: orgId, resourceType: resource.resourceType, resourceId: externalId
         });
         const existing = existingResources.find((item) => item.external_id === externalId);
