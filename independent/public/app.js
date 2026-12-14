@@ -30,12 +30,17 @@ async function refresh(){
     form('FHIR export preview','fhir/export',[['Human patient',choice('patientId',d.patients.filter(p=>p.subject==='human').map(p=>[p.id,p.alias]))]],x=>x,true);
   }
   if(is('admin')){
+    const fixture=Object.assign(el('textarea'),{name:'fixture',required:true,rows:5,placeholder:'Paste synthetic fixture JSON from independent/fixtures/demo.json'});
+    form('Synthetic migration dry-run / import','migration/fixture',[['Fixture JSON',fixture],['Mode',choice('dryRun',[['true','Dry run'],['false','Commit fixture']])]],x=>({...JSON.parse(x.fixture),dryRun:x.dryRun==='true'}),true);
     form('Register synthetic device','devices',[['Patient',patients()],['Ed25519 public key PEM',Object.assign(el('textarea'),{name:'publicKey',required:true,rows:4})]]);
     form('Disable device','devices/disable',[['Device',choice('id',d.devices.filter(x=>x.enabled).map(x=>[x.id,x.id]))]]);
   }
   form('Operational knowledge search (no medical advice)','knowledge',[['Synthetic question',field('query')]],x=>x,true);
   if(is('admin','operations'))form('Create bed','beds',[['Label',field('label')]]);
   if(is('admin','operations','nurse')){
+    form('Register OPD queue ticket','queue',[['Patient',choice('patientId',d.patients.filter(p=>p.subject==='human').map(p=>[p.id,p.alias]))],['Department',field('department')]]);
+    const tickets=d.queue.filter(q=>q.state!=='completed');
+    form('Advance queue ticket','queue/advance',[['Ticket',choice('id',tickets.map(q=>[q.id,q.department+' · '+q.state+' · '+q.id.slice(0,8)]))]],x=>({...x,state:tickets.find(q=>q.id===x.id)?.state==='waiting'?'in_service':'completed'}));
     form('Admit human patient','admissions',[['Patient',choice('patientId',d.patients.filter(p=>p.subject==='human').map(p=>[p.id,p.alias]))],['Available bed',choice('bedId',d.beds.filter(b=>!b.admission_id).map(b=>[b.id,b.label]))]]);
     form('Discharge','discharge',[['Active admission',choice('id',d.beds.filter(b=>b.admission_id).map(b=>[b.admission_id,b.label]))]]);
     form('Record incident (no dispatch)','incidents',[['Label',field('label')],['Category',choice('category',['workplace','household','environment','emergency_drill'].map(x=>[x,x]))]]);

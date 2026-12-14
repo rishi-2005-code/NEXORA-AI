@@ -49,6 +49,9 @@ export function openStore(path = ':memory:') {
     CREATE TABLE IF NOT EXISTS inventory(id TEXT PRIMARY KEY, org TEXT NOT NULL, sku TEXT NOT NULL, quantity REAL NOT NULL, daily_use REAL NOT NULL, lead_days REAL NOT NULL, UNIQUE(org,sku));
     CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, org TEXT NOT NULL, patient_id TEXT NOT NULL, public_key TEXT NOT NULL, enabled INTEGER NOT NULL, FOREIGN KEY(org,patient_id) REFERENCES patients(org,id));
     CREATE TABLE IF NOT EXISTS device_events(device_id TEXT NOT NULL REFERENCES devices(id), event_id TEXT NOT NULL, received_at TEXT NOT NULL, PRIMARY KEY(device_id,event_id));
+    CREATE TABLE IF NOT EXISTS migration_ids(org TEXT NOT NULL, kind TEXT NOT NULL, source_id TEXT NOT NULL, target_id TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(org,kind,source_id));
+    CREATE TABLE IF NOT EXISTS queue_tickets(id TEXT PRIMARY KEY, org TEXT NOT NULL, patient_id TEXT NOT NULL, department TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, started_at TEXT, completed_at TEXT, FOREIGN KEY(org,patient_id) REFERENCES patients(org,id));
+    CREATE UNIQUE INDEX IF NOT EXISTS active_queue_ticket ON queue_tickets(org,patient_id,department) WHERE state IN ('waiting','in_service');
     CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT, org TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, at TEXT NOT NULL, previous TEXT NOT NULL, hash TEXT NOT NULL);
   `);
   const get = (sql,...args)=>db.prepare(sql).get(...args);
@@ -169,6 +172,66 @@ export function openStore(path = ':memory:') {
     for(const v of rows)entries.push({resource:{resourceType:'Observation',id:v.id,status:'preliminary',code:{coding:[{system:'http://loinc.org',code:codes[v.type]}],text:v.type},subject:{reference:'Patient/'+p.id},effectiveDateTime:v.observed_at,valueQuantity:{value:v.value,unit:v.unit,system:'http://unitsofmeasure.org',code:units[v.unit]}}});
     audit(a,'fhir.preview.export',p.id);return {resourceType:'Bundle',type:'collection',entry:entries};
   });
+  const importFixture=(a,b)=>atomic(()=>{
+    allowed(a,['admin']);
+    requireThat(b?.schema==='nexora.synthetic.v1'&&b.synthetic===true&&typeof b.dryRun==='boolean',400,'Explicit synthetic fixture and dryRun flag required');
+    requireThat(Array.isArray(b.patients)&&Array.isArray(b.beds)&&b.patients.length+b.beds.length<=200,400,'Fixture must contain up to 200 rows');
+    const counts={created:0,unchanged:0};
+    const entries=[...b.patients.map(x=>({kind:'patient',x})),...b.beds.map(x=>({kind:'bed',x}))];
+    const seen=new Set(), bedLabels=new Set();
+    for(const {kind,x} of entries){
+      requireThat(x&&typeof x==='object'&&!Array.isArray(x),400,'Invalid fixture row');
+      const fields=kind==='patient'?['sourceId','alias','subject']:['sourceId','label'];
+      requireThat(Object.keys(x).every(k=>fields.includes(k)),400,'Unexpected fixture field');
+      const sourceId=clean(x.sourceId,100), key=kind+':'+sourceId;
+      requireThat(sourceId.startsWith('demo-')&&!seen.has(key),400,'Synthetic source IDs must be unique and start with demo-');seen.add(key);
+      const label=clean(kind==='patient'?x.alias:x.label);
+      requireThat(label.startsWith('DEMO-'),400,'Synthetic labels must start with DEMO-');
+      if(kind==='patient')requireThat(['human','pet'].includes(x.subject),400,'Invalid subject');
+      else {requireThat(!bedLabels.has(label),409,'Duplicate bed label');bedLabels.add(label);}
+      const fingerprint=digest(JSON.stringify([kind,sourceId,label,kind==='patient'?x.subject:null]));
+      const existing=get('SELECT * FROM migration_ids WHERE org=? AND kind=? AND source_id=?',a.org,kind,sourceId);
+      if(existing){requireThat(existing.fingerprint===fingerprint,409,'Changed source row; manual reconciliation required');counts.unchanged++;continue;}
+      if(kind==='bed')requireThat(!get('SELECT id FROM beds WHERE org=? AND label=?',a.org,label),409,'Bed label already exists');
+      counts.created++;
+      if(!b.dryRun){
+        const id=randomUUID();
+        if(kind==='patient')run('INSERT INTO patients VALUES(?,?,?,?,?)',id,a.org,label,x.subject,now());
+        else run('INSERT INTO beds VALUES(?,?,?)',id,a.org,label);
+        run('INSERT INTO migration_ids VALUES(?,?,?,?,?)',a.org,kind,sourceId,id,fingerprint);
+        audit(a,'fixture.import.'+kind,id);
+      }
+    }
+    return {...counts,dryRun:b.dryRun};
+  });
+  const createQueue=(a,b)=>atomic(()=>{
+    allowed(a,ops);const p=patient(a,b.patientId);requireThat(p.subject==='human',400,'Human OPD queue only');
+    const department=clean(b.department,80);
+    requireThat(!get("SELECT id FROM queue_tickets WHERE org=? AND patient_id=? AND department=? AND state IN ('waiting','in_service')",a.org,p.id,department),409,'Active ticket already exists');
+    const id=randomUUID();run("INSERT INTO queue_tickets VALUES(?,?,?,?,'waiting',?,NULL,NULL)",id,a.org,p.id,department,now());audit(a,'queue.create',id);return {id};
+  });
+  const advanceQueue=(a,b)=>atomic(()=>{
+    allowed(a,ops);const q=get('SELECT * FROM queue_tickets WHERE org=? AND id=?',a.org,b.id);
+    requireThat(q,404,'Ticket not found');
+    const next={waiting:'in_service',in_service:'completed'}[q.state];
+    requireThat(next&&b.state===next,409,'Invalid ticket transition');
+    if(next==='in_service')run('UPDATE queue_tickets SET state=?,started_at=? WHERE org=? AND id=?',next,now(),a.org,q.id);
+    else run('UPDATE queue_tickets SET state=?,completed_at=? WHERE org=? AND id=?',next,now(),a.org,q.id);
+    audit(a,'queue.'+next,q.id);return {state:next};
+  });
+  const queueMetrics=a=>{
+    allowed(a,ops);
+    const rows=all("SELECT department,state,created_at,started_at FROM queue_tickets WHERE org=? AND (state IN ('waiting','in_service') OR started_at>=?)",a.org,new Date(Date.now()-86400000).toISOString());
+    const groups=new Map();
+    for(const q of rows){
+      const g=groups.get(q.department)||{department:q.department,waiting:0,inService:0,waitSamples:[]};
+      if(q.state==='waiting')g.waiting++;
+      if(q.state==='in_service')g.inService++;
+      if(q.started_at&&Date.parse(q.started_at)>=Date.now()-86400000)g.waitSamples.push(Math.max(0,(Date.parse(q.started_at)-Date.parse(q.created_at))/60000));
+      groups.set(q.department,g);
+    }
+    return [...groups.values()].map(g=>{const a=g.waitSamples.sort((a,b)=>a-b),mid=Math.floor(a.length/2);return {department:g.department,waiting:g.waiting,inService:g.inService,completedWaitSamples:a.length,medianWaitMinutes:a.length?Math.round((a.length%2?a[mid]:(a[mid-1]+a[mid])/2)*10)/10:null};});
+  };
   const snapshot=a=>{
     requireThat(a,401,'Sign in required');
     return {
@@ -177,10 +240,12 @@ export function openStore(path = ':memory:') {
       vitals:clinical.includes(a.role)?all('SELECT id,patient_id,type,value,unit,observed_at,source FROM vitals WHERE org=? ORDER BY observed_at DESC LIMIT 100',a.org):[],
       incidents:ops.includes(a.role)?all('SELECT id,category,label,state FROM incidents WHERE org=? ORDER BY created_at DESC LIMIT 100',a.org):[],
       inventory:['admin','pharmacist'].includes(a.role)?all('SELECT sku,quantity,daily_use,lead_days FROM inventory WHERE org=? ORDER BY sku LIMIT 200',a.org).map(x=>({...x,...stockProjection(x.quantity,x.daily_use,x.lead_days)})):[],
+      queue:ops.includes(a.role)?all('SELECT id,patient_id,department,state,created_at,started_at,completed_at FROM queue_tickets WHERE org=? ORDER BY created_at DESC LIMIT 200',a.org):[],
+      queueMetrics:ops.includes(a.role)?queueMetrics(a):[],
       devices:a.role==='admin'?all('SELECT id,patient_id,enabled FROM devices WHERE org=? ORDER BY id LIMIT 200',a.org):[],
       audit:a.role==='admin'?all('SELECT seq,action,target,at,previous,hash FROM audit WHERE org=? ORDER BY seq DESC LIMIT 100',a.org):[]
     };
   };
   const verifyAudit=a=>{allowed(a,['admin']);let previous='genesis';for(const e of all('SELECT * FROM audit WHERE org=? ORDER BY seq',a.org)){if(e.previous!==previous||e.hash!==digest(JSON.stringify([e.org,e.actor,e.action,e.target,e.at,e.previous])))return false;previous=e.hash;}return true;};
-  return {db,createUser,login,actor,logout,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,snapshot,verifyAudit};
+  return {db,createUser,login,actor,logout,addPatient,addBed,admit,discharge,setConsent,addVital,addIncident,advanceIncident,saveStock,registerDevice,disableDevice,ingestDevice,exportFhir,importFixture,createQueue,advanceQueue,snapshot,verifyAudit};
 }

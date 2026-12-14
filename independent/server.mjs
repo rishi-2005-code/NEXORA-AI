@@ -21,7 +21,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false}={
   };
   const actions={
     '/api/patients':'addPatient','/api/beds':'addBed','/api/admissions':'admit','/api/discharge':'discharge',
-    '/api/consent':'setConsent','/api/vitals':'addVital','/api/incidents':'addIncident','/api/incidents/advance':'advanceIncident','/api/inventory':'saveStock','/api/devices':'registerDevice','/api/devices/disable':'disableDevice','/api/fhir/export':'exportFhir'
+    '/api/consent':'setConsent','/api/vitals':'addVital','/api/incidents':'addIncident','/api/incidents/advance':'advanceIncident','/api/inventory':'saveStock','/api/devices':'registerDevice','/api/devices/disable':'disableDevice','/api/fhir/export':'exportFhir','/api/migration/fixture':'importFixture','/api/queue':'createQueue','/api/queue/advance':'advanceQueue'
   };
   return createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');

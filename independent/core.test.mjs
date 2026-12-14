@@ -47,3 +47,27 @@ test('local evidence retrieval abstains and rejects fabricated model IDs',async(
   const mocked=await searchKnowledge('bed occupancy',{model:'test',fetcher:async()=>({ok:true,json:async()=>({response:JSON.stringify({ids:['made-up']})})})});
   assert.equal(mocked.source,'local_provider_unavailable');assert.equal(mocked.evidence[0].id,'OPS-01');
 });
+
+test('synthetic migration is dry-run, idempotent and atomic',()=>{
+  const {s,a,b}=setup();
+  const fixture={schema:'nexora.synthetic.v1',synthetic:true,dryRun:true,patients:[{sourceId:'demo-p1',alias:'DEMO-P1',subject:'human'}],beds:[{sourceId:'demo-bed1',label:'DEMO-BED1'}]};
+  assert.equal(s.importFixture(a,fixture).created,2);assert.equal(s.snapshot(a).patients.length,0);
+  assert.equal(s.importFixture(a,{...fixture,dryRun:false}).created,2);
+  assert.equal(s.importFixture(a,{...fixture,dryRun:false}).unchanged,2);
+  assert.equal(s.snapshot(b).patients.length,0);
+  const broken={...fixture,dryRun:false,patients:[{sourceId:'demo-p2',alias:'DEMO-P2',subject:'human'},{sourceId:'demo-p3',alias:'invalid',subject:'human'}],beds:[]};
+  assert.throws(()=>s.importFixture(a,broken),{status:400});assert.equal(s.snapshot(a).patients.length,1);
+  assert.throws(()=>s.importFixture(a,{...fixture,dryRun:false,patients:[{...fixture.patients[0],alias:'DEMO-CHANGED'}]}),{status:409});
+  s.db.close();
+});
+test('OPD ticket states and tenant-scoped queue metrics',()=>{
+  const {s,a,b,p}=setup();const patient=s.addPatient(a,{alias:'DEMO-P',subject:'human'});
+  const q=s.createQueue(a,{patientId:patient.id,department:'OPD'});
+  assert.throws(()=>s.createQueue(a,{patientId:patient.id,department:'OPD'}),{status:409});
+  assert.throws(()=>s.advanceQueue(b,{id:q.id,state:'in_service'}),{status:404});
+  assert.throws(()=>s.advanceQueue(p,{id:q.id,state:'in_service'}),{status:403});
+  assert.equal(s.snapshot(a).queueMetrics[0].waiting,1);
+  s.advanceQueue(a,{id:q.id,state:'in_service'});assert.equal(s.snapshot(a).queueMetrics[0].inService,1);
+  s.advanceQueue(a,{id:q.id,state:'completed'});assert.equal(s.snapshot(a).queueMetrics[0].completedWaitSamples,1);
+  assert.equal(s.snapshot(b).queue.length,0);s.db.close();
+});
