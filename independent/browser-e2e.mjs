@@ -63,6 +63,16 @@ try{
   await page.locator('#records').getByText('DEMO-E2E-WORK',{exact:false}).waitFor();
   assert.equal(await page.evaluate(async()=> (await (await fetch('/api/quality/dashboard')).json()).open),1);
  });
+ await step('Enterprise metrics, quality queue and audit history',async()=>{
+  await page.goto(origin+'/app/enterprise');
+  await page.getByRole('heading',{name:'Hospital operations',exact:true}).waitFor();
+  await page.getByRole('table',{name:'Current quality work orders'}).getByText('DEMO-E2E-WORK',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'View history for DEMO-E2E-WORK'}).click();
+  await page.getByRole('heading',{name:'Work order history'}).waitFor();
+  await page.getByText('Created',{exact:true}).waitFor();
+  await page.goto(origin+'/');
+  await page.getByRole('heading',{name:'Create synthetic patient'}).waitFor();
+ });
  await step('Administrator logout invalidates session',async()=>{
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await page.locator('#login').waitFor({state:'visible'});
@@ -70,6 +80,32 @@ try{
  });
  await freshContext();
  await step('Member login and first-use terms',()=>loginAs('member@example.test'));
+ await step('Member dashboard search, pins and accessible navigation',async()=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('heading',{name:'Your care, made simpler'}).waitFor();
+  const search=page.getByRole('searchbox',{name:'Search healthcare services'});
+  await search.fill('transport');
+  await page.getByRole('link',{name:/Affordable healthcare/}).waitFor();
+  assert.equal(await page.getByRole('link',{name:/Hospital operations/}).count(),0);
+  await search.fill('care planner');
+  await page.getByRole('button',{name:'Pin Care planner',exact:true}).click();
+  await page.getByRole('button',{name:'Clear',exact:true}).click();
+  const pinned=page.getByRole('region',{name:'Pinned for this session'});
+  await pinned.getByRole('link',{name:/Care planner/}).click();
+  await page.getByRole('heading',{name:'One Health Care Planner'}).waitFor();
+  await page.getByRole('link',{name:'NEXORA home'}).click();
+  await pinned.getByRole('link',{name:/Care planner/}).waitFor();
+  const large=page.getByRole('button',{name:'Larger text'});
+  await large.click();assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('nexora-large-text')),true);
+  await large.click();
+  await page.getByRole('link',{name:'Find services'}).click();
+  await search.waitFor();
+  assert.equal(await search.evaluate(el=>document.activeElement===el),true);
+  await search.fill('no-such-service');
+  await page.getByText('No services match your search.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Reset filters'}).click();
+  await page.setViewportSize({width:1280,height:800});
+ });
  await step('Community consent, submission and withdrawal',async()=>{
   await page.goto(origin+'/app/community-access');
   const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Request non-urgent navigation guidance'})});
