@@ -22,7 +22,7 @@ Configure an \`ehr_fhir\` IntegrationConnection with the FHIR base URL and a bac
 
 LIS data can be exchanged through the FHIR resource path (for example, Observation and DiagnosticReport) when the LIS exposes compatible FHIR R4 APIs or a partner adapter. A full HL7 v2 interface engine, ORM/ORU transformation, code-set mapping and acknowledgement handling still require an LIS-specific adapter and test environment.
 
-PACS supports a server-side DICOMweb QIDO-RS study search by the patient's MRN. Register a \`pacs\` integration with a DICOMweb base endpoint and backend bearer-secret reference. This feature retrieves study metadata only; it does not retrieve pixel data, provide a DICOM viewer, interpret scans or replace a radiologist.
+PACS supports a server-side DICOMweb QIDO-RS study search by the patient's MRN. The patient must have an active `care_delivery` consent record before the external query is sent. Register a \`pacs\` integration with a DICOMweb base endpoint and backend bearer-secret reference. This feature retrieves study metadata only; it does not retrieve pixel data, provide a DICOM viewer, interpret scans or replace a radiologist.
 
 ### Telehealth
 
@@ -34,7 +34,7 @@ This is an adapter contract, not a built-in video service. The provider must sup
 
 The RxNorm lookup calls the U.S. National Library of Medicine's approximate-term API and returns terminology candidates/RxCUIs only. NLM's former RxNav drug–drug interaction feature was discontinued on January 2, 2024; NEXORA does not call that retired service.
 
-For an actual allergy / drug-interaction assessment, configure the \`pharmacy\` integration with a validated and licensed decision-support partner implementing \`POST /v1/medication-safety/check\`. The request contains the proposed medicine, reconciled medication list and known allergy list, without patient name or date of birth. The partner must return:
+For an actual allergy / drug-interaction assessment, configure the \`pharmacy\` integration with a validated and licensed decision-support partner implementing \`POST /v1/medication-safety/check\`. The request contains the proposed medicine, reconciled medication list and known allergy list, without patient name or date of birth. The patient must have an active `care_delivery` consent record before the request is sent. The partner must return:
 - \`provider\`, \`provider_version\`
 - \`allergy_status\` and \`interaction_status\`, each \`clear\`, \`alert\` or \`indeterminate\`
 - optional \`alerts[]\` with \`type\`, \`severity\`, \`summary\` and \`reference\`

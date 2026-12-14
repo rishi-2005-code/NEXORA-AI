@@ -76,6 +76,14 @@ export default async function(request) {
     const role = membership.role;
     const service = base44.asServiceRole;
     const assertRole = (roles) => { if (!roles.includes(role)) throw new Error("Your hospital role is not authorized for this action."); };
+    const requireConsent = async (patientRecordId, consentType) => {
+      const rows = await service.entities.PatientConsent.filter({
+        organization_id: orgId, patient_record_id: patientRecordId, consent_type: consentType, status: "active"
+      }, "-created_date", 50);
+      const active = rows.find((item) => !item.expires_at || Date.parse(item.expires_at) > Date.now());
+      if (!active) throw new Error("An active " + consentType.replaceAll("_", " ") + " consent record is required for this action.");
+      return active;
+    };
     const audit = async (verb, resourceType, resourceId, metadata = {}) => service.entities.AuditEvent.create({
       organization_id: orgId, facility_id: membership.facility_id || "",
       actor_user_id: actor.id, actor_role: role, action: verb,
@@ -268,6 +276,7 @@ export default async function(request) {
       const patients = await service.entities.PatientRecord.filter({ organization_id: orgId }, "-created_date", 500);
       const patient = patients.find((item) => item.id === patientId);
       if (!patient) return json({ error: "Patient not found in this organization." }, 404);
+      await requireConsent(patient.id, "care_delivery");
       const connection = await getIntegration("pacs");
       const url = new URL(atBase(connection.parsed_url, "/studies"));
       url.searchParams.set("PatientID", patient.mrn);
@@ -312,6 +321,7 @@ export default async function(request) {
       const patients = await service.entities.PatientRecord.filter({ organization_id: orgId }, "-created_date", 500);
       const patient = patients.find((item) => item.id === order.patient_record_id);
       if (!patient) return json({ error: "Patient record not found in this organization." }, 404);
+      await requireConsent(patient.id, "care_delivery");
       const connection = await getIntegration("pharmacy");
       const response = await requestPartner(connection, "/v1/medication-safety/check", "POST", {
         proposed_medication: { name: order.medicine_name, strength: order.strength || "", instructions: order.dosage_instructions || "" },
