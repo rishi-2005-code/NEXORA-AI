@@ -18,5 +18,5 @@ export default function Login(){
  {(error||mode==='error')&&<p role="alert">{error||'Google sign-in failed; restart the flow.'}</p>}
  <button className="bg-primary text-primary-foreground w-full rounded p-3" disabled={busy}>{busy?'Processing…':!verify&&channel!=='authenticator'?'Send verification code':'Sign in'}</button>
  {challenge&&<button type="button" disabled={busy} onClick={()=>{setChallenge('');setOtp('');setError('');}}>Start again</button>}</form>
- {options.google&&mode!=='otp'&&!challenge&&<a className="block text-center mt-4 underline" href="/api/auth/google/start">Continue with linked Google account</a>}<a className="block text-center mt-4 underline" href="/community">Free public healthcare information (no sign-in)</a></AuthLayout>;
+ {options.google&&mode!=='otp'&&!challenge&&<a className="block text-center mt-4 underline" href="/api/auth/google/start">Continue with linked Google account</a>}<a className="block text-center mt-4 underline" href="/community">Free public healthcare information (no sign-in)</a><a className="block text-center mt-4 underline" href="/accessibility/">Accessibility and Indian Sign Language (no sign-in)</a></AuthLayout>;
 }

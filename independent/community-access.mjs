@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {requireThat} from './core.mjs';
-export const categories=['affordable_care','medicine_access','transport_barrier','language_support','disability_access','caregiver_support'];
-export const guidance=['check_public_scheme','contact_primary_care','contact_pharmacy','ask_about_accessibility','ask_about_transport','ask_about_language_support','ask_about_caregiver_services'];
+export const categories=['affordable_care','medicine_access','transport_barrier','language_support','sign_language_interpreter','disability_access','caregiver_support'];
+export const guidance=['check_public_scheme','contact_primary_care','contact_pharmacy','ask_about_accessibility','ask_about_transport','ask_about_language_support','ask_about_sign_language_interpreter','ask_about_caregiver_services'];
 export function communityAccess(store,{clock=()=>new Date()}={}){
  const db=store.db;
  db.exec(`CREATE TABLE IF NOT EXISTS community_requests(id TEXT PRIMARY KEY,org TEXT NOT NULL,owner TEXT NOT NULL REFERENCES users(id),category TEXT NOT NULL,state TEXT NOT NULL,guidance TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,version INTEGER NOT NULL);

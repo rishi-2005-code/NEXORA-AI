@@ -71,6 +71,12 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
         res.writeHead(200,{'Content-Type':mime,'Cache-Control':isAsset?'public, max-age=31536000, immutable':'no-store'});return res.end(content);
       }
+      if(req.method==='GET'&&path==='/accessibility'){res.writeHead(302,{Location:'/accessibility/','Cache-Control':'no-store'});return res.end();}
+      if(req.method==='GET'&&['/accessibility/','/accessibility/centre.js','/accessibility/centre.css','/accessibility/tools.mjs'].includes(path)){
+        const name={'/accessibility/':'accessibility.html','/accessibility/centre.js':'accessibility.js','/accessibility/centre.css':'accessibility.css','/accessibility/tools.mjs':'accessibility-tools.mjs'}[path];
+        if(path==='/accessibility/')res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=(), on-device-speech-recognition=(self)');
+        const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
+      }
       if(req.method==='GET'&&['/society-guide/','/society-guide/guide.js','/society-guide/sw.js','/society-guide/guide.css'].includes(path)){
         const name={'/society-guide/':'society-guide.html','/society-guide/guide.js':'society-guide.js','/society-guide/sw.js':'society-sw.js','/society-guide/guide.css':'society-guide.css'}[path];
         res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'");

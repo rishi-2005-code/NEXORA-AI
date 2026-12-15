@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
+import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {openStore} from './core.mjs';
 import {makeServer} from './server.mjs';
@@ -12,6 +13,7 @@ const server=makeServer(store,{origin});
 await new Promise(r=>server.listen(18080,'127.0.0.1',r));
 let browser,context,page,phase='launch';
 const failures=[];
+async function until(read,expected,label){const deadline=Date.now()+10000;let actual;do{actual=await read();if(actual===expected)return;await delay(50);}while(Date.now()<deadline);assert.equal(actual,expected,label);}
 async function step(name,fn){phase=name;console.log('[browser] '+name);await fn();console.log('[passed] '+name);}
 async function loginAs(account){
  await page.goto(origin+'/app/login');
@@ -41,6 +43,59 @@ try{
   await page.goto(origin+'/community');
   await page.getByRole('heading',{name:'Community care access / स्वास्थ्य सहायता'}).waitFor();
   assert.equal(await page.getByRole('link',{name:'Official beneficiary portal'}).count(),1);
+ });
+ await step('Public accessibility centre, ISL and assistive navigation',async()=>{
+  const response=await page.goto(origin+'/accessibility/');
+  assert.match(response.headers()['permissions-policy'],/microphone=\(self\)/);
+  await page.getByRole('heading',{name:'NEXORA Accessibility Centre',exact:true}).waitFor();
+  await page.getByRole('link',{name:'Search the official ISL video dictionary'}).waitFor();
+  await page.getByRole('link',{name:'Official Video Relay Service information'}).waitFor();
+  await page.getByRole('button',{name:'Please arrange a qualified interpreter.',exact:true}).click();
+  assert.equal(await page.locator('#display').textContent(),'Please arrange a qualified interpreter.');
+  await page.getByLabel('Message language').selectOption('hi-IN');
+  await page.getByRole('button',{name:'धन्यवाद।',exact:true}).click();
+  assert.equal(await page.locator('#display').getAttribute('lang'),'hi-IN');
+  assert.equal(await page.locator('#display').textContent(),'धन्यवाद।');
+  await page.getByRole('button',{name:'Clear message',exact:true}).click();
+  assert.equal(await page.getByLabel('Your message').inputValue(),'');
+  await page.getByRole('button',{name:'High contrast',exact:true}).click();
+  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('high-contrast')),true);
+  await page.getByRole('button',{name:'Larger text',exact:true}).click();
+  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('large-text')),true);
+  await page.getByLabel('Type a navigation command').fill('open care planner');
+  await page.getByRole('button',{name:'Find destination'}).click();
+  assert.equal(await page.getByRole('link',{name:'Open Care planner',exact:true}).getAttribute('href'),'/app/care-planner');
+  await page.getByLabel('Type a navigation command').fill('submit medical record');
+  await page.getByRole('button',{name:'Find destination'}).click();
+  await page.getByText('Command not recognized. Choose a listed destination.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#open-destination').isVisible(),false);
+  // Simulated speech API checks local-only control logic, not real recognition quality.
+  await page.evaluate(()=>{
+   class LocalSpeech {
+    processLocally=false;
+    static async available(options){if(options.processLocally!==true)throw Error('Cloud not allowed');return 'available';}
+    static async install(){return true;}
+    start(){if(this.processLocally!==true)throw Error('Cloud not allowed');setTimeout(()=>{this.onresult?.({results:[[{transcript:'open care planner'}]]});this.onend?.();},30);}
+    abort(){}
+   }
+   Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:LocalSpeech});
+  });
+  await page.getByRole('button',{name:'Listen for one voice command'}).click();
+  await page.getByRole('link',{name:'Open Care planner',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Transcribe one phrase'}).click();
+  await until(()=>page.locator('#caption').inputValue(),'open care planner','Local speech transcript');
+  await page.getByRole('button',{name:'Use transcript on communication board',exact:true}).click();
+  assert.equal(await page.locator('#display').textContent(),'open care planner');
+  assert.equal(await page.getByLabel('Your message').inputValue(),'open care planner');
+  await page.getByRole('button',{name:'Clear message',exact:true}).click();
+  await page.getByRole('button',{name:'Clear transcript',exact:true}).click();
+  assert.equal(await page.getByLabel('Editable transcript').inputValue(),'');
+  await page.evaluate(()=>{Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:undefined});Object.defineProperty(window,'webkitSpeechRecognition',{configurable:true,value:undefined});});
+  await page.getByRole('button',{name:'Listen for one voice command'}).click();
+  await page.getByText('On-device speech recognition is not supported here.',{exact:false}).waitFor();
+  const protectedResponse=await page.goto(origin+'/app/login');
+  assert.match(protectedResponse.headers()['permissions-policy'],/microphone=\(\)/);
+  await page.getByRole('link',{name:'Accessibility and Indian Sign Language (no sign-in)'}).waitFor();
  });
  await step('Administrator login and first-use terms',()=>loginAs(email));
  await step('Hospital workspace patient creation',async()=>{
@@ -84,6 +139,9 @@ try{
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('heading',{name:'Your care, made simpler'}).waitFor();
   const search=page.getByRole('searchbox',{name:'Search healthcare services'});
+  await page.getByRole('link',{name:'Skip to content',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#workspace-content').evaluate(el=>document.activeElement===el),true);
   await search.fill('transport');
   await page.getByRole('link',{name:/Affordable healthcare/}).waitFor();
   assert.equal(await page.getByRole('link',{name:/Hospital operations/}).count(),0);
@@ -129,6 +187,15 @@ try{
   await page.getByRole('button',{name:'Withdraw request',exact:true}).click();
   await page.getByText('Status: withdrawn',{exact:true}).waitFor();
  });
+ await step('ISL interpreter guidance request',async()=>{
+  const form=page.locator('form').filter({has:page.getByRole('heading',{name:'Request non-urgent navigation guidance'})});
+  await form.getByLabel('Type of support').selectOption('sign_language_interpreter');
+  await form.getByRole('checkbox',{name:/I agree to share this fictional category/}).check();
+  await form.getByRole('button',{name:'Submit request',exact:true}).click();
+  const record=page.locator('article').filter({has:page.getByRole('heading',{name:/Indian Sign Language interpreter guidance/})});
+  await record.getByText('Status: requested',{exact:true}).waitFor();
+  await record.getByRole('link',{name:'Official ISL resources and interpreter directory'}).waitFor();
+ });
  await step('Society reminder review request and daily check-in',async()=>{
   await page.goto(origin+'/app/society');
   await page.getByRole('heading',{name:'NEXORA Society',exact:true}).waitFor();
@@ -151,7 +218,7 @@ try{
   await page.locator('#message[lang="hi-IN"]').waitFor();
   await page.getByRole('button',{name:'Enable offline guide'}).click();
   await page.getByText('Public guide saved for offline use on this browser.',{exact:false}).waitFor();
-  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+  await until(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),true,'Service worker controller');
   await page.context().setOffline(true);
   try{
    await page.reload();
