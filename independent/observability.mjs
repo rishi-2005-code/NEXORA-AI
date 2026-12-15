@@ -1,7 +1,7 @@
 import {timingSafeEqual,createHash} from 'node:crypto';
 export function createMetrics(){
  const counts=new Map(),start=Date.now();
- function observe(status,ms){const group=String(Math.floor(status/100))+'xx',old=counts.get(group)||{count:0,sum:0};old.count++;old.sum+=Math.max(0,ms/1000);counts.set(group,old);}
+ function observe(status,ms){if(!Number.isInteger(status)||status<100||status>599||!Number.isFinite(ms)||ms<0)return;const group=String(Math.floor(status/100))+'xx',old=counts.get(group)||{count:0,sum:0};old.count++;old.sum+=Math.max(0,ms/1000);counts.set(group,old);}
  function render(){let result='# TYPE nexora_http_responses_total counter\n';for(const [group,v] of counts)result+='nexora_http_responses_total{status_class="'+group+'"} '+v.count+'\n';result+='# TYPE nexora_http_response_duration_seconds_sum counter\n';for(const [group,v] of counts)result+='nexora_http_response_duration_seconds_sum{status_class="'+group+'"} '+v.sum+'\n';return result+'# TYPE nexora_uptime_seconds gauge\nnexora_uptime_seconds '+Math.floor((Date.now()-start)/1000)+'\n';}
  return {observe,render};
 }
