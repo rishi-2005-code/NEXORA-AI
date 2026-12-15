@@ -98,3 +98,7 @@ PostgreSQL staging, linked Google sign-in, authenticator OTP, Base44-free mobile
 ### Advanced engineering workstreams
 
 See [advanced-workstreams](docs/advanced-workstreams.md) for command-centre metrics, equipment trend screening, pharmacy batches, emergency drills, historical patient timelines, One Health, occupational records, wearable fixture provenance, organization editions, curated evidence, transcript review, audit checkpointing and interoperability preflight. These are synthetic staging capabilities, not complete production implementations.
+
+### NEXORA 3.0 industrial intelligence
+
+The staff-only `/industrial-workbench` provides fictional equipment telemetry, energy and microgrid simulations, maintenance trend analysis, cold-chain and traceability review, simulated hospital zones, robot paths and plant fault scenarios. It has no equipment control endpoints. See [industrial workstreams and acceptance boundaries](docs/industrial-3-workstreams.md).
