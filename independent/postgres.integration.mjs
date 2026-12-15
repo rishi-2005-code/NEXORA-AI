@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createIndustrialTelemetry} from './industrial-telemetry.mjs';
 import {randomUUID} from 'node:crypto';
 import {openPostgres} from './postgres.mjs';
 import {openStore} from './core.mjs';
@@ -46,7 +47,11 @@ try{
  assert.equal(quality.dashboard(a).open,1);
  assert.equal(quality.advance(a,{synthetic:true,id:w.id,version:1,state:'assigned',assignee:a.id,note:'Assign synthetic inspection'}).version,2);
  assert.equal(quality.history(a,{id:w.id}).length,2);
- const readiness=await openReadinessPool(process.env.DATABASE_URL,{allowLocal:true});try{assert.equal(await readiness.check(),true);}finally{await readiness.close();}
+ const readiness=await openReadinessPool(process.env.DATABASE_URL,{allowLocal:true,draftKey:'ab'.repeat(32)});try{assert.equal(await readiness.check(),true);assert.deepEqual(await readiness.counts(a),{patients:1});const otherOrg=randomUUID();s.createUser({org:otherOrg,email:otherOrg+'@example.test',password:'synthetic-only-password',role:'admin'});const other=s.actor(s.login(otherOrg+'@example.test','synthetic-only-password'));assert.deepEqual(await readiness.counts(other),{patients:0});await assert.rejects(readiness.counts({...a,role:'member'}),{status:403});const draft={synthetic:true,consent:true,facility:'DEMO-FACILITY',edition:'standard',features:['guardian']};assert.equal((await readiness.nextStore.save(a,draft)).persisted,true);assert.equal((await readiness.nextStore.list(a))[0].facility,'DEMO-FACILITY');assert.deepEqual(await readiness.nextStore.list(other),[]);await assert.rejects(readiness.nextStore.save({...a,role:'member'},draft),{status:403});}finally{await readiness.close();}
+ const t=createIndustrialTelemetry(s),y={synthetic:true,consent:true},packet={eventId:'DEMO-TEST',asset:'DEMO-PUMP',observedAt:'2026-01-01T00:00:00Z',metric:'power_kw',value:12.5,unit:'kW'};
+ assert.equal(t.ingest(a,{...y,packets:[packet]}).accepted,1);assert.equal(t.ingest(a,{...y,packets:[packet]}).duplicates,1);
+ assert.equal(t.snapshot(a,y).latest[0].value,12.5);assert.equal(t.snapshot({...a,org:'DEMO-OTHER'},y).events.length,0);
+ assert.throws(()=>t.ingest(a,{...y,packets:[{...packet,eventId:'DEMO-NEW'},{...packet,value:99}]}),{status:409});assert.equal(t.snapshot(a,y).events.length,1);
  s.discharge(a,ad);assert.equal(s.verifyAudit(a),true);
  console.log('PostgreSQL end-to-end store integration passed');
 }finally{db.close();}

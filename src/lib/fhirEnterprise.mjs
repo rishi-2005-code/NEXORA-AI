@@ -40,7 +40,7 @@ export function fromFhirPatientResource(resource) {
     mrn: getFhirPatientMrn(resource),
     date_of_birth: validDate(resource.birthDate) ? resource.birthDate : "",
     sex: ["female", "male", "other", "unknown"].includes(resource.gender) ? resource.gender : "unknown",
-    phone: text((resource.telecom || []).find((item) => item?.system === "phone")?.value),
+    phone: text((Array.isArray(resource.telecom) ? resource.telecom : []).find((item) => item?.system === "phone")?.value),
     status: resource.active === false ? "inactive" : "active"
   };
 }
@@ -80,6 +80,9 @@ export function validateFhirBundle(input) {
       continue;
     }
     if (resource.resourceType === "Patient") {
+      for (const field of ['identifier', 'name', 'telecom']) {
+        if (resource[field] !== undefined && !Array.isArray(resource[field])) errors.push('Patient.' + field + ' must be an array.');
+      }
       const patient = fromFhirPatientResource(resource);
       if (!patient.patient_name) errors.push("A Patient resource is missing a usable name.");
       if (!patient.mrn) errors.push("A Patient resource is missing an identifier that can be mapped to a local MRN.");

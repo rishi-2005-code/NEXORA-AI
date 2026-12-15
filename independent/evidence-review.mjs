@@ -9,7 +9,7 @@ const schema=properties=>({type:'object',properties,required:Object.keys(propert
 const str={type:'string'},arr=items=>({type:'array',items});
 const yes=b=>requireThat(b?.synthetic===true&&b.consent===true,400,'Explicit fictional-data and processing consent required');
 export function retrieveEvidence(query){
- const words=new Set(clean(query,1000).toLowerCase().match(/[a-z]+/g)||[]);
+ const words=new Set((clean(query,1000).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().match(/[a-z]+/g)||[]).map(w=>({exercises:'exercise',workout:'exercise',workouts:'exercise',walking:'activity',pills:'medicines',pill:'medicine',medications:'medication',snakebites:'snakebite'}[w]||w)));
  return corpus.map(d=>({d,score:d.tags.filter(t=>words.has(t)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).map(x=>x.d);
 }
 export function createEvidenceReview(options={}){

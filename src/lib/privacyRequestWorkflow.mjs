@@ -5,7 +5,7 @@ export function validatePrivacyRequestCompletion(request, resolutionNote) {
   }
   if (!note) throw new Error("Record the actual resolution and delivery details before completing this request.");
   if (["access", "export"].includes(request.request_type)) {
-    if (!request.export_package_generated_at) {
+    if (typeof request.export_package_generated_at !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(request.export_package_generated_at) || !Number.isFinite(Date.parse(request.export_package_generated_at))) {
       throw new Error("Prepare the patient-data export before completing this access/export request.");
     }
     if (note.length < 30) {

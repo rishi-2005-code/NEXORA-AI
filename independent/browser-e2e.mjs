@@ -145,6 +145,14 @@ try{
   await search.fill('transport');
   await page.getByRole('link',{name:/Affordable healthcare/}).waitFor();
   assert.equal(await page.getByRole('link',{name:/Hospital operations/}).count(),0);
+  // Regression coverage for Unicode input and member-only navigation.
+  await search.fill('ＢＬＯＯＤ');
+  await page.getByRole('link',{name:/Private donor directory/}).waitFor();
+  await search.fill('héalth');
+  await page.getByRole('link',{name:/AI health information/}).waitFor();
+  await search.fill('ＨＯＳＰＩＴＡＬ');
+  await page.getByText('No services match your search.',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('link',{name:/Hospital operations/}).count(),0);
   await search.fill('care planner');
   await page.getByRole('button',{name:'Pin Care planner',exact:true}).click();
   await page.getByRole('button',{name:'Clear',exact:true}).click();
@@ -204,6 +212,8 @@ try{
  await step('Regional public guide and offline reload',async()=>{
   await page.goto(origin+'/society-guide/');
   await page.getByRole('heading',{name:'Regional read-aloud'}).waitFor();
+  await page.getByRole('button',{name:'I need an Indian Sign Language interpreter',exact:true}).click();
+  assert.equal(await page.locator('#selected-phrase').textContent(),'I need an Indian Sign Language interpreter');
   await page.getByLabel('Language').selectOption('hi-IN');
   await page.locator('#message[lang="hi-IN"]').waitFor();
   await page.getByRole('button',{name:'Enable offline guide'}).click();

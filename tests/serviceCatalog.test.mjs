@@ -20,3 +20,10 @@ test('navigation and pins follow role restrictions and limits',()=>{
  assert.equal(normalizeFavorites(services.map(s=>s.id),'admin').length,8);
  assert.deepEqual(normalizeFavorites(null,'member'),[]);
 });
+
+test('search handles accented, full-width and missing input without bypassing role filters',()=> {
+ assert.ok(searchServices('member','héalth').some(s=>s.id==='human'));
+ assert.ok(searchServices('member','ＢＬＯＯＤ').some(s=>s.id==='blood'));
+ assert.deepEqual(searchServices('member',null),visibleServices('member'));
+ assert.ok(!searchServices('member','ＨＯＳＰＩＴＡＬ').some(s=>s.id==='enterprise'));
+});

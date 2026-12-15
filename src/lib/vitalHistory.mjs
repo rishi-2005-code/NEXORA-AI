@@ -4,7 +4,7 @@ export const VITAL_UNITS = { heart_rate: 'bpm', spo2: '%', steps: 'steps', fall:
 export function normalizeVital(type, input) {
   if (!Object.hasOwn(VITAL_UNITS, type)) return null;
   if (typeof input !== 'number' && typeof input !== 'string') return null;
-  if (typeof input === 'string' && !input.trim()) return null;
+  if (typeof input === 'string' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(input.trim())) return null;
   const value = Number(input);
   if (!Number.isFinite(value)) return null;
   if (type === 'heart_rate' && (!Number.isSafeInteger(value) || value <= 0)) return null;
@@ -15,7 +15,7 @@ export function normalizeVital(type, input) {
 }
 
 export function summarizeVitals(records, subject) {
-  const entries = records.flatMap(record => {
+  const entries = (Array.isArray(records) ? records : []).flatMap(record => {
     if (!record || record.subject !== subject) return [];
     const reading = normalizeVital(record.type, record.value);
     if (!reading) return [];

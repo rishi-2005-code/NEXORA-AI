@@ -48,3 +48,9 @@ test('empty history has no fabricated averages or step totals', () => {
     heart_rate: null, spo2: null, latestSteps: null, fallCount: 0, count: 0,
   });
 });
+
+test('rejects hexadecimal and exponent strings and handles missing history', () => {
+  for (const value of ['0x48', '0b1001', '7e1']) assert.equal(normalizeVital('heart_rate', value), null);
+  assert.equal(normalizeVital('spo2', ' 98.5 ').value, 98.5);
+  assert.deepEqual(summarizeVitals(null, 'human'), summarizeVitals([], 'human'));
+});

@@ -18,3 +18,9 @@ test("requires a resolution note for non-export request types too", () => {
   assert.throws(() => validatePrivacyRequestCompletion({ request_type: "correction", status: "in_review" }, ""), /actual resolution/);
   assert.equal(validatePrivacyRequestCompletion({ request_type: "correction", status: "in_review" }, "Correction reviewed and entered in the source record."), "Correction reviewed and entered in the source record.");
 });
+
+test('invalid export timestamp cannot satisfy completion prerequisite', () => {
+  for (const export_package_generated_at of [true, 'invalid', {}, '2026', '2026-99-99T12:00:00Z']) {
+    assert.throws(() => validatePrivacyRequestCompletion({...request, export_package_generated_at}, 'Delivered through the verified requester portal.'), /Prepare the patient-data export/);
+  }
+});

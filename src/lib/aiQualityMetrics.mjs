@@ -3,13 +3,15 @@ const label = (value, fallback = "Unspecified") => typeof value === "string" && 
 const percent = (part, total) => total ? Math.round((part / total) * 1000) / 10 : null;
 
 export function summarizeAIQualityReviews(reviews = [], options = {}) {
+  options = options && typeof options === 'object' ? options : {};
   const windowDays = Number.isInteger(options.windowDays) ? Math.min(365, Math.max(1, options.windowDays)) : 30;
   const asOf = options.asOf && Number.isFinite(Date.parse(options.asOf)) ? new Date(options.asOf) : new Date();
   const end = asOf.getTime();
   const start = end - windowDays * 24 * 60 * 60 * 1000;
   const rows = (Array.isArray(reviews) ? reviews : []).filter((row) => {
     if (!OUTCOMES.includes(row?.review_outcome)) return false;
-    const time = Date.parse(row?.reviewed_at || "");
+    if (typeof row.reviewed_at !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(row.reviewed_at)) return false;
+    const time = Date.parse(row.reviewed_at);
     return Number.isFinite(time) && time >= start && time <= end;
   });
   const counts = Object.fromEntries(OUTCOMES.map((outcome) => [outcome, 0]));

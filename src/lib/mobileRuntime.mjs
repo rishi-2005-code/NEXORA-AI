@@ -9,6 +9,10 @@ export function validateNativeConfig(origin, appId) {
 export function apiEndpoint(path, nativeOrigin = '') {
   if (typeof path !== 'string' || !path.startsWith('/api/') || path.includes('\\') || /[\u0000-\u0020]/.test(path))
     throw new Error('Invalid API path');
+  const pathname = path.split(/[?#]/, 1)[0];
+  // Reject dot segments (including URL-parser encoded dots) and ambiguous separators.
+  if (pathname.split('/').some(segment => /^(?:\.|%2e){1,2}$/i.test(segment)) || /%(?:2f|5c|00)/i.test(pathname) || path.includes('#'))
+    throw new Error('Invalid API path');
   return nativeOrigin + path;
 }
 export function decodeHeartRate(value) {
