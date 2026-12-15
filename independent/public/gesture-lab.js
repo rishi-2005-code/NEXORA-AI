@@ -1,0 +1,12 @@
+'use strict';
+const $=id=>document.getElementById(id),video=$('camera'),canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;
+let stream=null,samples={},suggestion='',generation=0;
+const labels={a:'Please write down the instructions',b:'I need an Indian Sign Language interpreter'};
+function reset(){generation++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;samples={};suggestion='';$('phrase').textContent='';$('gesture-status').textContent='Camera off. Samples erased.';for(const id of ['sample-a','sample-b','match','confirm'])$(id).disabled=true;}
+$('start').addEventListener('click',async()=>{reset();const token=generation;try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});if(token!==generation){s.getTracks().forEach(t=>t.stop());return;}stream=s;video.srcObject=s;await video.play();if(token!==generation)return;$('gesture-status').textContent='Camera active locally. Calibrate two distinct poses.';$('sample-a').disabled=false;$('sample-b').disabled=false;}catch{if(token===generation){reset();$('gesture-status').textContent='Camera unavailable. Use the manual board.';}}});
+$('stop').addEventListener('click',reset);window.addEventListener('pagehide',reset);
+function frame(){if(!stream||video.readyState<2)throw Error('Camera frame not ready');const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(video,0,0,16,16);const data=c.getImageData(0,0,16,16).data;const gray=[];for(let i=0;i<data.length;i+=4)gray.push((data[i]+data[i+1]+data[i+2])/3);return gray;}
+for(const k of ['a','b'])$('sample-'+k).addEventListener('click',()=>{try{samples[k]=frame();suggestion='';$('confirm').disabled=true;$('match').disabled=!(samples.a&&samples.b);$('gesture-status').textContent='Sample captured locally.';}catch(e){$('gesture-status').textContent=e.message;}});
+const distance=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/a.length;
+$('match').addEventListener('click',()=>{suggestion='';$('confirm').disabled=true;try{const f=frame(),a=distance(f,samples.a),b=distance(f,samples.b);if(distance(samples.a,samples.b)<12||Math.min(a,b)>25||Math.abs(a-b)<8){$('gesture-status').textContent='Uncertain match. Use manual board or recalibrate.';return;}suggestion=labels[a<b?'a':'b'];$('gesture-status').textContent='Suggested shortcut: '+suggestion+'. Confirm manually.';$('confirm').disabled=false;}catch(e){$('gesture-status').textContent=e.message;}});
+$('confirm').addEventListener('click',()=>{if(suggestion)$('phrase').textContent=suggestion;});

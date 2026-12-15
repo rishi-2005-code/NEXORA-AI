@@ -21,6 +21,8 @@ jobs:
       - run: npm run build
       - name: Run Chromium end-to-end checks
         run: node independent/browser-e2e.mjs
+      - name: Run new workbench checks in Chromium
+        run: node independent/browser-next.mjs chromium
       - name: Upload browser failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
@@ -29,3 +31,25 @@ jobs:
           path: browser-test-artifacts/
           if-no-files-found: ignore
           retention-days: 7
+  cross-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --no-audit --no-fund playwright@1.52.0
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Run cross-browser keyboard and workspace checks
+        run: node independent/browser-next.mjs ${{ matrix.browser }}
+  required-browser-checks:
+    runs-on: ubuntu-latest
+    needs: [chromium, cross-browser]
+    steps:
+      - run: echo "All browser jobs passed"

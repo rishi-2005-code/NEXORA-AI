@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import {coordinateAgents,guardian,gramCare,equipmentTwin,pharmacyForecast,ecoHealth,saasDraft} from './next-platform.mjs';
 import {normalizeWearableFixture,emergencyPassport} from './priority-tools.mjs';
 import { readFile } from 'node:fs/promises';
 import { hospitalInbox,createExchange } from './interoperability.mjs';
@@ -73,6 +74,14 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'");
         const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(content);
       }
+      if(req.method==='GET'&&['/nexora-next','/nexora-next.js','/gesture-lab','/gesture-lab.js'].includes(path)){
+        const name=path.endsWith('.js')?path.slice(1):path.slice(1)+'.html';
+        if(path==='/gesture-lab'){
+          res.setHeader('Permissions-Policy','camera=(self), microphone=(), geolocation=()');
+          res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        }
+        const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
+      }
       if(req.method==='GET'&&['/priority-tools','/priority-tools.js'].includes(path)){
         const name=path.endsWith('.js')?'priority-tools.js':'priority-tools.html';
         const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
@@ -142,7 +151,7 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
       const hospitalActions={'/api/hospital/note':'createNote','/api/hospital/note/sign':'signNote','/api/hospital/diagnostic':'createDiagnostic','/api/hospital/diagnostic/advance':'advanceDiagnostic','/api/hospital/invoice':'createInvoice','/api/hospital/payment':'pay','/api/hospital/claim':'createClaim','/api/hospital/claim/advance':'advanceClaim'};
       if(req.method==='POST'&&Object.hasOwn(hospitalActions,path))return send(res,200,hospital[hospitalActions[path]](actor,await parse(req)));
       if(req.method==='POST'&&path==='/api/advanced/medication-reconcile'){requireThat(['admin','clinician','pharmacist'].includes(actor.role),403,'Clinical role required');return send(res,200,medicationReconciliation(await parse(req)));}
-      const aiRoutes={'/api/advanced/evidence':b=>evidenceReview.evidence(actor,b),'/api/advanced/scribe':b=>evidenceReview.scribe(actor,b),'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
+      const aiRoutes={'/api/next/agent':b=>coordinateAgents(actor,b,evidenceReview),'/api/advanced/evidence':b=>evidenceReview.evidence(actor,b),'/api/advanced/scribe':b=>evidenceReview.scribe(actor,b),'/api/medical/chat':medicalChat,'/api/ayush':healthModules.ayush,'/api/snakebite':healthModules.snakebite,'/api/health-review':healthModules.healthReview};
       if(req.method==='POST'&&Object.hasOwn(aiRoutes,path)){
         if(distributedLimiter)await distributedLimiter.check('ai',actor.id,6,60000);
         const time=Date.now();for(const [k,v] of chatAttempts)if(time-v.start>=60000)chatAttempts.delete(k);
@@ -155,6 +164,14 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         try{return send(res,200,await aiRoutes[path](b));}finally{activeChats.delete(actor.id);}
       }
       if(req.method==='POST'&&path==='/api/knowledge'){const b=await parse(req);requireThat(typeof b.query==='string'&&b.query.length<=200,400,'Invalid query');return send(res,200,await searchKnowledge(b.query,{model:process.env.NEXORA_OLLAMA_MODEL||''}));}
+      const nextRoutes={'/api/next/guardian':guardian,'/api/next/gramcare':gramCare,'/api/next/ecohealth':ecoHealth,'/api/next/equipment':b=>equipmentTwin(actor,b),'/api/next/pharmacy':b=>pharmacyForecast(actor,b),'/api/next/saas':b=>saasDraft(actor,b),'/api/next/india':b=>preflightIndiaDocument(actor,b)};
+      if(req.method==='POST'&&Object.hasOwn(nextRoutes,path))return send(res,200,nextRoutes[path](await parse(req)));
+      if(req.method==='POST'&&['/api/next/saas-save','/api/next/saas-list'].includes(path)){
+        requireThat(actor.role==='admin',403,'Administrator required');
+        const b=await parse(req);requireThat(b.synthetic===true&&b.consent===true,400,'Fictional consent required');
+        requireThat(readiness?.nextStore,503,'Encrypted PostgreSQL staging not configured');
+        return send(res,200,path.endsWith('-save')?await readiness.nextStore.save(actor,b):await readiness.nextStore.list(actor));
+      }
       if(req.method==='POST'&&path==='/api/priority/wearable')return send(res,200,normalizeWearableFixture(await parse(req)));
       if(req.method==='POST'&&path==='/api/priority/passport')return send(res,200,emergencyPassport(await parse(req)));
       if(req.method==='GET'&&path==='/api/priority/tenant-counts'){requireThat(['admin','operations','clinician'].includes(actor.role),403,'Staff organization required');requireThat(readiness?.counts,503,'Pooled staging read unavailable');return send(res,200,await readiness.counts(actor));}

@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {chromium,firefox,webkit} from 'playwright';
+import {openStore} from './core.mjs';import {makeServer} from './server.mjs';
+const type={chromium,firefox,webkit}[process.argv[2]];assert.ok(type);
+const origin='http://127.0.0.1:18081',store=openStore();store.createUser({org:'DEMO-BROWSER',email:'member@example.test',role:'member',password:'synthetic-only-password'});
+const server=makeServer(store,{origin});await new Promise(r=>server.listen(18081,'127.0.0.1',r));
+let browser;
+try{
+ browser=await type.launch();const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(origin+'/nexora-next');
+ await page.getByRole('heading',{name:'NEXORA 2.0 workbench'}).waitFor();
+ await page.getByText('Sign in first to use these tools.',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Run selected tool'}).isDisabled(),true);
+ const response=await page.request.post(origin+'/api/login',{headers:{origin},data:{email:'member@example.test',password:'synthetic-only-password'}});assert.equal(response.status(),200);
+ await page.reload();await page.getByText('Signed in to fictional workspace.',{exact:true}).waitFor();
+ await page.getByLabel('Select tool').selectOption('guardian');
+ assert.equal(await page.getByRole('button',{name:'Run selected tool'}).isDisabled(),true);
+ await page.getByRole('checkbox',{name:'I consent to processing fictional data only'}).check();
+ await page.getByRole('button',{name:'Run selected tool'}).focus();
+ await page.keyboard.press('Enter');await page.getByText('Preview ready for review.',{exact:true}).waitFor();
+ assert.equal(JSON.parse(await page.locator('#result').textContent()).overdue,1);
+ assert.equal(await page.getByRole('option',{name:'SaaS configuration draft'}).count(),0);
+ await page.goto(origin+'/gesture-lab');await page.getByRole('heading',{name:'Local camera gesture lab'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Confirm suggested phrase'}).isDisabled(),true);
+ await page.getByRole('button',{name:'Stop camera and erase samples'}).click();
+ await page.getByText('Camera off. Samples erased.',{exact:true}).waitFor();
+ await page.goto(origin+'/society-guide/');
+ const phrase=page.getByRole('button',{name:'I need an Indian Sign Language interpreter',exact:true});await phrase.focus();await page.keyboard.press('Enter');
+ assert.equal(await page.locator('#selected-phrase').textContent(),'I need an Indian Sign Language interpreter');
+ assert.deepEqual(errors,[]);
+ console.log(process.argv[2]+' workbench and keyboard checks passed');
+}finally{if(browser)await browser.close();await new Promise(r=>server.close(r));store.db.close();}
