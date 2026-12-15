@@ -22,5 +22,6 @@ export const services=[
  {id:'migration',to:'/migration',title:'Data portability',group:'Account',icon:'Database',description:'Import or export fictional records',tags:'migration backup privacy account'}
 ];
 export function visibleServices(role){return services.filter(s=>(!s.staff||Boolean(role)&&role!=='member')&&(!s.roles||s.roles.includes(role)));}
-export function searchServices(role,query='',group='All'){const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);return visibleServices(role).filter(s=>(group==='All'||s.group===group)&&words.every(w=>[s.title,s.description,s.tags,s.group].join(' ').toLowerCase().includes(w)));}
+const searchText = value => typeof value === 'string' ? value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim() : '';
+export function searchServices(role,query='',group='All'){const words=searchText(query).split(/\s+/).filter(Boolean);return visibleServices(role).filter(s=>(group==='All'||s.group===group)&&words.every(w=>searchText([s.title,s.description,s.tags,s.group].join(' ')).includes(w)));}
 export function normalizeFavorites(value,role){return Array.isArray(value)?[...new Set(value.filter(id=>visibleServices(role).some(s=>s.id===id)))].slice(0,8):[];}
