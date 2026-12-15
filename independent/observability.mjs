@@ -1,5 +1,6 @@
 import {timingSafeEqual,createHash} from 'node:crypto';
 import {createTenantReadPool} from './priority-tools.mjs';
+import {createNextStore} from './next-store.mjs';
 export function createMetrics(){
  const counts=new Map(),start=Date.now();
  function observe(status,ms){if(!Number.isInteger(status)||status<100||status>599||!Number.isFinite(ms)||ms<0)return;const group=String(Math.floor(status/100))+'xx',old=counts.get(group)||{count:0,sum:0};old.count++;old.sum+=Math.max(0,ms/1000);counts.set(group,old);}
@@ -7,8 +8,8 @@ export function createMetrics(){
  return {observe,render};
 }
 export function metricsAuthorized(header,token){if(typeof token!=='string'||token.length<32||typeof header!=='string')return false;const h=x=>createHash('sha256').update(x).digest();return timingSafeEqual(h(header),h('Bearer '+token));}
-export async function openReadinessPool(connectionString,{allowLocal=false}={}){
+export async function openReadinessPool(connectionString,{allowLocal=false,draftKey=process.env.NEXORA_DRAFT_KEY}={}){
  const url=new URL(connectionString);if(!['postgres:','postgresql:'].includes(url.protocol)||url.search||(allowLocal&&!['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw Error('Invalid readiness database URL');
  const {Pool}=await import('pg');const pool=new Pool({connectionString,ssl:allowLocal?false:{rejectUnauthorized:true},max:4,connectionTimeoutMillis:3000,statement_timeout:3000,idleTimeoutMillis:10000});pool.on('error',()=>{});
- return {...createTenantReadPool(pool),check:async()=>{const x=await pool.query('SELECT 1 AS ready');return x.rows[0].ready===1;},close:()=>pool.end()};
+ return {...createTenantReadPool(pool),...(draftKey?{nextStore:createNextStore(pool,draftKey)}:{}),check:async()=>{const x=await pool.query('SELECT 1 AS ready');return x.rows[0].ready===1;},close:()=>pool.end()};
 }

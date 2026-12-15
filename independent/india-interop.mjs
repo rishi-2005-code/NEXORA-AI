@@ -6,7 +6,7 @@ export function preflightIndiaDocument(a,b){
  requireThat(b?.synthetic===true&&b.consent===true,400,'Fictional consent required');
  const doc=b.bundle,issues=[];
  if(doc?.resourceType!=='Bundle'||doc.type!=='document')issues.push('Expected document Bundle');
- if(!doc?.meta?.profile?.includes(root+'DocumentBundle'))issues.push('DocumentBundle profile declaration missing');
+ if(!Array.isArray(doc?.meta?.profile)||!doc.meta.profile.includes(root+'DocumentBundle'))issues.push('DocumentBundle profile declaration missing');
  if(typeof doc?.identifier?.system!=='string'||!/^DEMO-/.test(doc?.identifier?.value||''))issues.push('Synthetic document identifier required');
  if(typeof doc?.timestamp!=='string'||!Number.isFinite(Date.parse(doc.timestamp)))issues.push('Bundle timestamp required');
  const entries=Array.isArray(doc?.entry)?doc.entry:[];
@@ -16,7 +16,8 @@ export function preflightIndiaDocument(a,b){
  if(!profiles.slice(1).some(p=>Array.isArray(comp?.meta?.profile)&&comp.meta.profile.includes(root+p)))issues.push('Supported Composition profile declaration missing');
  const urls=new Set();
  for(const e of entries){if(typeof e?.fullUrl!=='string'||!e.fullUrl.startsWith('urn:uuid:')||urls.has(e.fullUrl))issues.push('Each entry needs unique local urn:uuid fullUrl');else urls.add(e.fullUrl);}
- for(const ref of [comp?.subject?.reference,...(Array.isArray(comp?.author)?comp.author.map(x=>x?.reference):[])])if(!urls.has(ref))issues.push('Composition reference must resolve inside bundle');
+ if(!Array.isArray(comp?.author)||comp.author.length===0)issues.push('Composition author required');
+ for(const ref of [comp?.subject?.reference,...(Array.isArray(comp?.author)?comp.author.map(x=>x?.reference):[]),...(Array.isArray(comp?.section)?comp.section.flatMap(x=>Array.isArray(x?.entry)?x.entry.map(y=>y?.reference):[]):[])])if(!urls.has(ref))issues.push('Composition reference must resolve inside bundle');
  return {status:issues.length?'preflight_failed':'preflight_passed',issues,profileConformance:false,transmitted:false,guide:'https://www.nrces.in/ndhm/fhir/r4/profiles.html'};
 }
 export async function smartDiscovery(a,b,{base=process.env.NEXORA_FHIR_SANDBOX_URL,fetcher=fetch}={}){
