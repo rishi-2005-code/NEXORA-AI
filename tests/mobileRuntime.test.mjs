@@ -40,3 +40,10 @@ test('reserved heart rate flags and fractional stored values are rejected',()=>{
   assert.equal(isFreshHeartRate(r,75.5,'watch',100),false);
   assert.equal(decodeHeartRate(data(6,75)),75);
 });
+
+test('API endpoint rejects path normalization escapes and preserves query values', () => {
+  for (const path of ['/api/../login', '/api/%2e%2e/login', '/api/a/.%2e/login', '/api/%2fother', '/api/a%5cb', '/api/a#fragment']) {
+    assert.throws(() => apiEndpoint(path));
+  }
+  assert.equal(apiEndpoint('/api/search?q=a%2Fb'), '/api/search?q=a%2Fb');
+});
