@@ -40,3 +40,9 @@ test("returns null rates for an empty sample and clamps reporting window", () =>
   assert.equal(result.rejected_or_unsafe_rate, null);
   assert.match(result.interpretation, /not model accuracy/);
 });
+
+test('does not count coerced timestamps or date-only reviews as timed observations', () => {
+  const sample = [null, 2026, ['2026-12-13'], '2026-12-13', 'invalid', '2026-12-13T10:00:00Z'].map(reviewed_at => ({review_outcome:'accepted',reviewed_at}));
+  assert.equal(summarizeAIQualityReviews(sample,{asOf:'2026-12-14T12:00:00Z'}).sample_size,1);
+  assert.equal(summarizeAIQualityReviews([],null).sample_size,0);
+});
