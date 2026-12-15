@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createImpactOperations} from './impact-operations.mjs';
 import {createIndustrialTelemetry} from './industrial-telemetry.mjs';
 import {randomUUID} from 'node:crypto';
 import {openPostgres} from './postgres.mjs';
@@ -52,6 +53,9 @@ try{
  assert.equal(t.ingest(a,{...y,packets:[packet]}).accepted,1);assert.equal(t.ingest(a,{...y,packets:[packet]}).duplicates,1);
  assert.equal(t.snapshot(a,y).latest[0].value,12.5);assert.equal(t.snapshot({...a,org:'DEMO-OTHER'},y).events.length,0);
  assert.throws(()=>t.ingest(a,{...y,packets:[{...packet,eventId:'DEMO-NEW'},{...packet,value:99}]}),{status:409});assert.equal(t.snapshot(a,y).events.length,1);
+ const impact=createImpactOperations(s),request={synthetic:true,consent:true,ref:'DEMO-IMPACT',kind:'equipment_sharing',district:'DEMO-NORTH'};
+ assert.equal(impact.create(a,request).duplicate,false);assert.equal(impact.create(a,request).duplicate,true);assert.equal(impact.list({...a,org:'DEMO-OTHER'},request).items.length,0);
+ const hist=await openReadinessPool(process.env.DATABASE_URL,{allowLocal:true});try{const q={synthetic:true,consent:true,asset:'DEMO-PUMP',metric:'power_kw'};assert.equal((await hist.pilotHistorian.history(a,q)).events[0].value,12.5);assert.deepEqual((await hist.pilotHistorian.history({...a,org:'DEMO-OTHER'},q)).events,[]);}finally{await hist.close();}
  s.discharge(a,ad);assert.equal(s.verifyAudit(a),true);
  console.log('PostgreSQL end-to-end store integration passed');
 }finally{db.close();}

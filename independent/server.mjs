@@ -1,4 +1,8 @@
 import { createServer } from 'node:http';
+import {createImpactOperations} from './impact-operations.mjs';
+import {powerQuality,forecastBacktest,spareParts} from './pilot-analytics.mjs';
+import {historianQuery} from './pilot-historian.mjs';
+import {hospitalTwin} from './industrial-engine.mjs';
 import {authorizeIndustrial,engines} from './industrial-engine.mjs';
 import {createIndustrialTelemetry} from './industrial-telemetry.mjs';
 import {coordinateAgents,guardian,gramCare,equipmentTwin,pharmacyForecast,ecoHealth,saasDraft} from './next-platform.mjs';
@@ -29,7 +33,7 @@ const publicRoot = new URL('./public/',import.meta.url);
 export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,medicalChat=createMedicalChat(),healthModules=createHealthModules(),evidenceReview=createEvidenceReview(),deliveryOptions={},exchangeOptions={},readiness=null,metricsToken=process.env.NEXORA_METRICS_TOKEN,distributedLimiter=null}={}){
   const personal=personalRecords(store.db), hospital=hospitalWorkflows(store), advanced=advancedOperations(store), community=communityAccess(store), social=society(store), quality=industrialQuality(store);
   const google=googleFlow({origin}), partners=createPartnerSandbox(), delivery=createDeliveryOtp(store,deliveryOptions), inbox=hospitalInbox(store),exchange=createExchange(exchangeOptions);
-  const metrics=createMetrics(),industrial3=createIndustrialTelemetry(store);
+  const metrics=createMetrics(),industrial3=createIndustrialTelemetry(store),impact=createImpactOperations(store);
   const attempts=new Map();
   const chatAttempts=new Map(), activeChats=new Set();
   const cookie=(token,maxAge)=>'nexora_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+maxAge+(secure?'; Secure':'');
@@ -81,6 +85,10 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         const name={'/society-guide/':'society-guide.html','/society-guide/guide.js':'society-guide.js','/society-guide/sw.js':'society-sw.js','/society-guide/guide.css':'society-guide.css'}[path];
         res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'");
         const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(content);
+      }
+      if(req.method==='GET'&&['/impact-pilot','/impact-pilot.js','/impact-pilot.css'].includes(path)){
+        const name=path==='/impact-pilot'?'impact-pilot.html':path.slice(1);
+        const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
       }
       if(req.method==='GET'&&['/industrial-workbench','/industrial-workbench.js','/industrial-workbench.css'].includes(path)){
         const name=path==='/industrial-workbench'?'industrial-workbench.html':path.slice(1);
@@ -176,6 +184,20 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         try{return send(res,200,await aiRoutes[path](b));}finally{activeChats.delete(actor.id);}
       }
       if(req.method==='POST'&&path==='/api/knowledge'){const b=await parse(req);requireThat(typeof b.query==='string'&&b.query.length<=200,400,'Invalid query');return send(res,200,await searchKnowledge(b.query,{model:process.env.NEXORA_OLLAMA_MODEL||''}));}
+      if(req.method==='POST'&&path.startsWith('/api/impact/')){
+        const kind=path.slice('/api/impact/'.length),b=await parse(req);
+        if(Object.hasOwn(impact,kind))return send(res,200,impact[kind](actor,b));
+        authorizeIndustrial(actor,b);
+        const analytics={power:powerQuality,forecast:forecastBacktest,spares:spareParts,twin:hospitalTwin};
+        if(Object.hasOwn(analytics,kind))return send(res,200,analytics[kind](b));
+        if(kind==='history'){
+          const args=historianQuery(actor,b);
+          if(readiness?.pilotHistorian)return send(res,200,await readiness.pilotHistorian.history(actor,b));
+          const events=store.db.prepare('SELECT event_id,observed_at,value,unit,source FROM industrial_telemetry WHERE org=? AND asset=? AND metric=? ORDER BY observed_at DESC,event_id LIMIT ?').all(...args);
+          return send(res,200,{events,control:false,source:'local_synthetic_history'});
+        }
+        return send(res,404,{error:'Unknown pilot tool'});
+      }
       if(req.method==='POST'&&path.startsWith('/api/industrial3/')){
         const kind=path.slice('/api/industrial3/'.length);requireThat(Object.hasOwn(engines,kind)||Object.hasOwn(industrial3,kind),404,'Unknown industrial tool');
         const b=await parse(req);authorizeIndustrial(actor,b);
