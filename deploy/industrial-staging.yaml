@@ -1,0 +1,79 @@
+# Isolated synthetic staging only. Replace image with an authorized immutable digest.
+# Existing synchronous PostgreSQL adapter cannot scale horizontally; keep one replica.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nexora-industrial-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nexora-industrial
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: nexora-industrial
+  template:
+    metadata:
+      labels:
+        app: nexora-industrial
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: nexora-staging:replace-with-approved-image
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: NEXORA_ORIGIN
+              value: http://127.0.0.1:8080
+            - name: NEXORA_DB
+              value: /data/nexora-demo.sqlite
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8080}
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: nexora-industrial-data
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nexora-industrial
+spec:
+  type: ClusterIP
+  selector:
+    app: nexora-industrial
+  ports:
+    - {port: 8080, targetPort: 8080}

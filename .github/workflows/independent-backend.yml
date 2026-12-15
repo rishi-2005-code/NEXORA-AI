@@ -18,3 +18,5 @@ jobs:
       - run: node --check independent/public/chat.js
       - run: node --check independent/public/modules.js
       - run: node --test independent/*.test.mjs
+      - run: node --check independent/public/industrial-workbench.js
+      - run: node independent/industrial-benchmark.mjs
