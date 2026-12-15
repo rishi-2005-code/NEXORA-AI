@@ -36,3 +36,11 @@ test("returns a safe empty summary and ignores malformed stored rows", () => {
   assert.equal(summary.success_rate, null);
   assert.equal(summary.average_duration_ms, null);
 });
+
+test('missing and nonnumeric latency never becomes a successful zero sample', () => {
+  for (const duration_ms of [null, undefined, '', ' ', false, [], '0x10']) {
+    assert.throws(() => normalizeIntegrationHealthEvent({ ...events[0], duration_ms }));
+  }
+  assert.equal(normalizeIntegrationHealthEvent({ ...events[0], duration_ms: 0 }).duration_ms, 0);
+  assert.equal(normalizeIntegrationHealthEvent({ ...events[0], duration_ms: '12.5' }).duration_ms, 13);
+});

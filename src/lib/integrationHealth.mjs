@@ -6,7 +6,8 @@ export function normalizeIntegrationHealthEvent(input) {
   const outcome = input?.outcome === "success" || input?.outcome === "failure" ? input.outcome : "";
   const status_code = Number.isInteger(input?.status_code) && input.status_code >= 100 && input.status_code <= 599
     ? input.status_code : null;
-  const duration_ms = Number(input?.duration_ms);
+  const rawDuration = input?.duration_ms;
+  const duration_ms = typeof rawDuration === 'number' || (typeof rawDuration === 'string' && /^\d+(?:\.\d+)?$/.test(rawDuration.trim())) ? Number(rawDuration) : NaN;
   if (!integration_key || !operation || !outcome) throw new Error("Integration, operation and outcome are required.");
   if (!Number.isFinite(duration_ms) || duration_ms < 0 || duration_ms > 120000) {
     throw new Error("Integration duration must be between 0 and 120000 milliseconds.");
