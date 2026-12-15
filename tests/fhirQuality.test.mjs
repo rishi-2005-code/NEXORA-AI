@@ -74,3 +74,11 @@ test("detects duplicate fullUrl and bundle count mismatch", () => {
   assert.match(report.errors.join(" "), /Duplicate Bundle entry fullUrl/);
   assert.ok(report.warnings.some((item) => item.includes("Bundle.total")));
 });
+
+test('malformed patient identifier and telecom fields produce validation errors', () => {
+  for (const invalid of [{identifier:{}}, {telecom:'phone'}, {name:null}]) {
+    const report = analyzeFhirBundleQuality({...patient, ...invalid});
+    assert.equal(report.valid, false);
+    assert.match(report.errors.join(' '), /must be an array/);
+  }
+});

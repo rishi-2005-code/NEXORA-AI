@@ -38,8 +38,9 @@ export function analyzeFhirBundleQuality(input) {
     if (type === "Patient") {
       if (id) patientIds.add(id);
       if (fullUrl) patientIds.add(fullUrl);
-      const mrn = clean((resource.identifier || []).find((item) => clean(item?.system) === "urn:nexora:mrn")?.value)
-        || clean((resource.identifier || []).find((item) => clean(item?.value))?.value);
+      const identifiers = Array.isArray(resource.identifier) ? resource.identifier : [];
+      const mrn = clean(identifiers.find((item) => clean(item?.system) === "urn:nexora:mrn")?.value)
+        || clean(identifiers.find((item) => clean(item?.value))?.value);
       if (mrn) {
         const normalizedMrn = mrn.toLocaleLowerCase();
         if (patientMrns.has(normalizedMrn)) errors.push("Duplicate patient MRN in bundle: " + mrn + ".");
