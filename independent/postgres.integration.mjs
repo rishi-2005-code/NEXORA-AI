@@ -46,7 +46,7 @@ try{
  assert.equal(quality.dashboard(a).open,1);
  assert.equal(quality.advance(a,{synthetic:true,id:w.id,version:1,state:'assigned',assignee:a.id,note:'Assign synthetic inspection'}).version,2);
  assert.equal(quality.history(a,{id:w.id}).length,2);
- const readiness=await openReadinessPool(process.env.DATABASE_URL,{allowLocal:true});try{assert.equal(await readiness.check(),true);}finally{await readiness.close();}
+ const readiness=await openReadinessPool(process.env.DATABASE_URL,{allowLocal:true});try{assert.equal(await readiness.check(),true);assert.deepEqual(await readiness.counts(a),{patients:1});const otherOrg=randomUUID();s.createUser({org:otherOrg,email:otherOrg+'@example.test',password:'synthetic-only-password',role:'admin'});const other=s.actor(s.login(otherOrg+'@example.test','synthetic-only-password'));assert.deepEqual(await readiness.counts(other),{patients:0});await assert.rejects(readiness.counts({...a,role:'member'}),{status:403});}finally{await readiness.close();}
  s.discharge(a,ad);assert.equal(s.verifyAudit(a),true);
  console.log('PostgreSQL end-to-end store integration passed');
 }finally{db.close();}

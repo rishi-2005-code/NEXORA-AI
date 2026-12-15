@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import {normalizeWearableFixture,emergencyPassport} from './priority-tools.mjs';
 import { readFile } from 'node:fs/promises';
 import { hospitalInbox,createExchange } from './interoperability.mjs';
 import { createEvidenceReview,medicationReconciliation } from './evidence-review.mjs';
@@ -71,6 +72,10 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         const name={'/society-guide/':'society-guide.html','/society-guide/guide.js':'society-guide.js','/society-guide/sw.js':'society-sw.js','/society-guide/guide.css':'society-guide.css'}[path];
         res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'");
         const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-cache'});return res.end(content);
+      }
+      if(req.method==='GET'&&['/priority-tools','/priority-tools.js'].includes(path)){
+        const name=path.endsWith('.js')?'priority-tools.js':'priority-tools.html';
+        const content=await readFile(new URL(name,publicRoot));res.writeHead(200,{'Content-Type':name.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(content);
       }
       if(req.method==='GET'&&['/','/app.js','/style.css','/chat','/chat.js','/modules','/modules.js','/community'].includes(path)){
         const name=path==='/'?'index.html':path==='/chat'?'chat.html':path==='/modules'?'modules.html':path==='/community'?'community.html':path.slice(1);
@@ -150,6 +155,9 @@ export function makeServer(store,{origin='http://127.0.0.1:8080',secure=false,me
         try{return send(res,200,await aiRoutes[path](b));}finally{activeChats.delete(actor.id);}
       }
       if(req.method==='POST'&&path==='/api/knowledge'){const b=await parse(req);requireThat(typeof b.query==='string'&&b.query.length<=200,400,'Invalid query');return send(res,200,await searchKnowledge(b.query,{model:process.env.NEXORA_OLLAMA_MODEL||''}));}
+      if(req.method==='POST'&&path==='/api/priority/wearable')return send(res,200,normalizeWearableFixture(await parse(req)));
+      if(req.method==='POST'&&path==='/api/priority/passport')return send(res,200,emergencyPassport(await parse(req)));
+      if(req.method==='GET'&&path==='/api/priority/tenant-counts'){requireThat(['admin','operations','clinician'].includes(actor.role),403,'Staff organization required');requireThat(readiness?.counts,503,'Pooled staging read unavailable');return send(res,200,await readiness.counts(actor));}
       if(req.method==='POST'&&Object.hasOwn(actions,path))return send(res,200,store[actions[path]](actor,await parse(req)));
       return send(res,404,{error:'Not implemented'});
     }catch(e){

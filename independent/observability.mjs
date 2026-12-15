@@ -1,4 +1,5 @@
 import {timingSafeEqual,createHash} from 'node:crypto';
+import {createTenantReadPool} from './priority-tools.mjs';
 export function createMetrics(){
  const counts=new Map(),start=Date.now();
  function observe(status,ms){if(!Number.isInteger(status)||status<100||status>599||!Number.isFinite(ms)||ms<0)return;const group=String(Math.floor(status/100))+'xx',old=counts.get(group)||{count:0,sum:0};old.count++;old.sum+=Math.max(0,ms/1000);counts.set(group,old);}
@@ -9,5 +10,5 @@ export function metricsAuthorized(header,token){if(typeof token!=='string'||toke
 export async function openReadinessPool(connectionString,{allowLocal=false}={}){
  const url=new URL(connectionString);if(!['postgres:','postgresql:'].includes(url.protocol)||url.search||(allowLocal&&!['127.0.0.1','localhost','[::1]'].includes(url.hostname)))throw Error('Invalid readiness database URL');
  const {Pool}=await import('pg');const pool=new Pool({connectionString,ssl:allowLocal?false:{rejectUnauthorized:true},max:4,connectionTimeoutMillis:3000,statement_timeout:3000,idleTimeoutMillis:10000});pool.on('error',()=>{});
- return {check:async()=>{const x=await pool.query('SELECT 1 AS ready');return x.rows[0].ready===1;},close:()=>pool.end()};
+ return {...createTenantReadPool(pool),check:async()=>{const x=await pool.query('SELECT 1 AS ready');return x.rows[0].ready===1;},close:()=>pool.end()};
 }
